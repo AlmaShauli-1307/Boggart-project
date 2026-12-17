@@ -182,6 +182,15 @@ function generatePainDescription(answers, intensityFromForm1) {
 let globalPool = null;
 
 // Manages the secure connection pool to Azure SQL Database.
+// Keeps the whole-number part of a typed number, at most maxDigits digits (null if none),
+// so it always fits an INT column.
+function digitsOnly(value, maxDigits) {
+    if (value === undefined || value === null) return null;
+    // the first run of digits: "25.5" → 25, "30 שנים" → 30
+    const match = String(value).match(/\d+/);
+    return match ? Number(match[0].slice(0, maxDigits)) : null;
+}
+
 function normalizePhone(phone) {
     if (phone === undefined || phone === null) return null;
     let digits = String(phone).replace(/\D/g, '');
@@ -546,7 +555,8 @@ app.post('/submit-form2', async (req, res) => {
         request.input('q117', Array.isArray(answers[117]) ? answers[117].join(', ') : answers[117]);
         request.input('q118', answers[118]);
         request.input('q119', answers[119]);
-        request.input('q120', answers[120]);
+        // "how long has the pain been present" — INT column: digits only, at most 9
+        request.input('q120', digitsOnly(answers[120], 9));
         request.input('q121', answers[121]);
         request.input('q122', answers[122]);
         request.input('q123', answers[123]);
@@ -603,19 +613,15 @@ app.post('/submit-personal-info', async (req, res) => {
         }
 
         pool = await getDbConnection();
+        // Only the username has to be unique. (Passwords used to be checked
+        // too, which blocked common passwords and told the participant that
+        // someone else uses that password.)
         const checkUser = await pool.request()
             .input('username', username)
-            .input('pwd', password)
-            .query('SELECT username, password FROM users WHERE username = @username OR password = @pwd');
+            .query('SELECT username FROM users WHERE username = @username');
 
         if (checkUser.recordset.length > 0) {
-            const found = checkUser.recordset[0];
-            if (found.username === username) {
-                return res.status(400).json({ error: "USERNAME_TAKEN" });
-            }
-            if (found.password === password) {
-                return res.status(400).json({ error: "PASSWORD_TAKEN" });
-            }
+            return res.status(400).json({ error: "USERNAME_TAKEN" });
         }
 
         await pool.request()
@@ -647,7 +653,8 @@ app.post('/submit-personal-info', async (req, res) => {
         const request = pool.request();
         request.input('name', answers[136] ?? null);
         request.input('date', answers[137] ?? null);
-        request.input('age', answers[138] ?? null);
+        // whole number only (the field accepts digits only; this guards old clients)
+        request.input('age', digitsOnly(answers[138], 3));
         request.input('sex', answers[139] ?? null);
         request.input('religion', answers[140] ?? null);
         request.input('nationality', answers[141] ?? null);

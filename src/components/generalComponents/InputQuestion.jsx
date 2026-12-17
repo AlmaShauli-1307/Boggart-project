@@ -21,9 +21,10 @@ const InputQuestion = ({
     const handleChange = (e) => {
         let newValue = e.target.value;
 
-        // For number type, only allow digits
+        // For number type, only allow digits — at most 9, so it always fits
+        // the INT column in the database
         if (inputType === "number" && newValue) {
-            newValue = newValue.replace(/[^\d]/g, '');
+            newValue = newValue.replace(/[^\d]/g, '').slice(0, 9);
         }
 
         // Call the onChange function with id and value to match DetailedQuestionnairePage's handleOptionSelect
@@ -53,6 +54,8 @@ const InputQuestion = ({
                 <input
                     id={id}
                     type="text"
+                    inputMode={inputType === "number" ? "numeric" : undefined}
+                    maxLength={inputType === "number" ? 9 : undefined}
                     className={`input-question-field ${inputType === "number" ? "number-input" : "short-text"}`}
                     value={selectedValue || ''}
                     onChange={handleChange}

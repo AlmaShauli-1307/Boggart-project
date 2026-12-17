@@ -270,8 +270,6 @@ const PersonalQuestionnaire = () => {
             } else {
                 if (data.error === "USERNAME_TAKEN") {
                     setErrorMessage(language === 'he' ? "שם המשתמש כבר תפוס, בחר שם אחר" : "Username already taken. Please choose another.");
-                } else if (data.error === "PASSWORD_TAKEN") {
-                    setErrorMessage(language === 'he' ? "הסיסמה כבר קיימת במערכת, בחר סיסמה אחרת" : "This password is already taken. Please choose another.");
                 } else if (status < 500) {
                     setErrorMessage(data.message || "Error submitting data");
                 } else {
@@ -305,13 +303,16 @@ const PersonalQuestionnaire = () => {
             return (
                 <div key={question.id} className="field-wrapper">
                     <label className="field-label">{question.text}</label>
+                    {/* whole numbers only (e.g. age): digits keypad, no '.', '-' or 'e', at most 3 digits */}
                     <input
                         id={question.id}
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={3}
                         className="input-personal-question-field"
                         value={responses[question.id] || ''}
-                        onChange={(e) => handleOptionSelect(question.id, e.target.value)}
-                        min="0"
+                        onChange={(e) => handleOptionSelect(question.id, e.target.value.replace(/\D/g, '').slice(0, 3))}
                         style={{ textAlign: language === 'he' ? 'right' : 'left' }}
                     />
                 </div>
