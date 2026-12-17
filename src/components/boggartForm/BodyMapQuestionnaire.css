@@ -482,3 +482,54 @@ body {
 .body-parts-grid .clear-button-container {
     grid-column: 1 / -1;
 }
+
+/* Desktop layout: picture + list side by side, step 2 as a full-width card
+   UNDER them (it used to appear as a narrow third column — the list then
+   jumped to the middle of the screen and the step-2 names were squeezed). */
+@media (min-width: 769px) {
+    .body-map-container {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0 4%;
+    }
+
+    .body-map-section {
+        width: 34%;
+    }
+
+    .body-parts-section {
+        width: 62%;
+    }
+
+    .most-painful-section {
+        width: 100%;
+        flex-basis: 100%;
+        margin-top: 8px;
+    }
+}
+
+/* step-2 choices: one pill per area, wide enough for the whole name */
+.most-painful-section .body-parts-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.most-painful-section .body-part-checkbox {
+    flex: 0 0 auto;
+    border: 1.5px solid #C8CCC8;
+    border-radius: 24px;
+    padding: 6px 14px;
+    background: #FFFFFF;
+}
+
+.most-painful-section .body-part-checkbox:has(input:checked) {
+    border-color: #295A4B;
+    background: #E6EFEA;
+}
+
+.most-painful-section .body-part-checkbox label {
+    white-space: nowrap;
+    width: auto;
+}
