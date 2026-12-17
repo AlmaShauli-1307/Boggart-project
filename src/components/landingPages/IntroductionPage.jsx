@@ -72,14 +72,13 @@ const IntroductionPage = () => {
                                 <li>{t('declareText5')}</li>
                                 <li>{t('declareText6')}</li>
                                 <li>{t('declareText7')}</li>
-                                <li>{t('declareText8')}</li>
                             </ul>
 
+                            {/* "please fill in your details" once (was also the last bullet),
+                                and the consent sentence only next to its checkbox below */}
                             <p className="consent-declaration">
                                 <strong>{t('declareText8')}</strong>
                             </p>
-
-                            <p>{t('introAgree')}</p>
                         </div>
                     </div>
 
