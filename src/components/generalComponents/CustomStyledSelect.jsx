@@ -1,5 +1,5 @@
 import React from 'react';
-import Select from 'react-select';
+import Select, { createFilter } from 'react-select';
 import './CustomStyledSelect.css';
 
 function CustomStyledSelect({ question, value, onChange }) {
@@ -15,10 +15,18 @@ function CustomStyledSelect({ question, value, onChange }) {
 
     const selectedOption = options.find(opt => opt.value === value);
 
+    // typing searches the shown label, the saved value and any extra
+    // searchText (e.g. a language's English and native names)
+    const filterOption = createFilter({
+        ignoreAccents: true,
+        stringify: (option) => `${option.label} ${option.value} ${option.data.searchText || ''}`,
+    });
+
     return (
         <Select
             options={options}
             value={selectedOption}
+            filterOption={filterOption}
             onChange={(selected) => onChange(question.id, selected ? selected.value : null)}
             placeholder={question.text}
             isClearable={false}

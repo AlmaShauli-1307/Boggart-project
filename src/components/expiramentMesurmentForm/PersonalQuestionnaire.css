@@ -281,3 +281,9 @@ body {
         margin-bottom: 30px;
     }
 }
+/* birth date: native date picker; numbers read left to right */
+.input-personal-question-field.date-field {
+    direction: ltr;
+    text-align: start;
+    min-height: 48px;
+}

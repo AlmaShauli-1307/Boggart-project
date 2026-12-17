@@ -29,7 +29,26 @@ const PersonalQuestionnaire = () => {
     const form1Id = location.state?.form1Id || null;
     const promptText = location.state?.prompt || "";
 
-    const languageNames = languages.getAllNames();
+    // Mother-tongue list: shown in the site's language (Hebrew names on the
+    // Hebrew site), sorted alphabetically. The saved value stays the English
+    // name, as before. Search also matches the English and the native name,
+    // so typing "fre" finds צרפתית.
+    const languageOptions = useMemo(() => {
+        let displayNames = null;
+        try { displayNames = new Intl.DisplayNames([language], { type: 'language' }); } catch (e) { /* old browser */ }
+        const collator = new Intl.Collator(language);
+        return languages.getAllCodes()
+            .map(code => {
+                const english = languages.getName(code);
+                let label = english;
+                if (language !== 'en' && displayNames) {
+                    const localName = displayNames.of(code);
+                    if (localName && localName !== code) label = localName;
+                }
+                return { value: english, label, searchText: `${english} ${languages.getNativeName(code)}` };
+            })
+            .sort((a, b) => collator.compare(a.label, b.label));
+    }, [language]);
 
     const translateOption = useMemo(() => (optionKey) => {
         const translations = {
@@ -113,7 +132,7 @@ const PersonalQuestionnaire = () => {
         {
             id: 142,
             text: t('motherTongue'),
-            options: languageNames.map(lang => ({ value: lang, label: lang })),
+            options: languageOptions,
             questionType: "dropdown",
         },
         {
@@ -130,7 +149,7 @@ const PersonalQuestionnaire = () => {
                 .map(opt => ({ value: opt, label: translateOption(opt) })),
             questionType: "dropdown",
         },
-    ], [language, t, translateOption]);
+    ], [language, t, translateOption, languageOptions]);
 
     const step2Questions = useMemo(() => [
         {
@@ -322,13 +341,15 @@ const PersonalQuestionnaire = () => {
             return (
                 <div key={question.id} className="field-wrapper">
                     <label className="field-label">{question.text}</label>
+                    {/* date picker (calendar on desktop, date wheel on phones); saved as YYYY-MM-DD */}
                     <input
                         id={question.id}
-                        type="text"
-                        className="input-personal-question-field"
+                        type="date"
+                        min="1900-01-01"
+                        max={new Date().toISOString().slice(0, 10)}
+                        className="input-personal-question-field date-field"
                         value={responses[question.id] || ''}
                         onChange={(e) => handleOptionSelect(question.id, e.target.value)}
-                        style={{ textAlign: language === 'he' ? 'right' : 'left' }}
                     />
                 </div>
             );
