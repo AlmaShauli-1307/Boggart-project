@@ -8,6 +8,8 @@ import './QuestionnairePage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
+import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import { postWithRetry } from '../generalComponents/submitForm';
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
@@ -32,6 +34,7 @@ const QuestionnairePageAfter = () => {
     const [pageData, setPageData] = useState({ title: '', instructions: '' });
     const [totalPages, setTotalPages] = useState(1);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState(null);
     const [currentScale, setCurrentScale] = useState({});
     const [showScale, setShowScale] = useState(false);
     const [form1Id, setForm1Id] = useState(null);
@@ -208,21 +211,19 @@ const QuestionnairePageAfter = () => {
             return;
         }
         setIsSubmitting(true);
+        setSubmitError(null);
         try {
-            const response = await fetch(`${API_BASE_URL}/submit-form3`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ answers: responses, form1Id: parseInt(form1Id) }),
-            });
-            const data = await response.json();
-            if (response.ok) {
+            // retries automatically; on failure the answers stay on this page
+            const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form3`, { answers: responses, form1Id: parseInt(form1Id) });
+            if (ok) {
                 navigate('/home-login');
-            } else {
-                throw new Error(data.message || 'Form 3 submission failed');
+                return;
             }
+            console.error('❌ Form 3 — server did not save:', data);
+            setSubmitError({ code: data.errorCode || 'NOT_SAVED' });
         } catch (error) {
             console.error('❌ Error submitting Form 3:', error);
-            alert('Error submitting Form 3: ' + error.message);
+            setSubmitError({ code: error.code });
         }
         setIsSubmitting(false);
     };
@@ -404,12 +405,14 @@ const QuestionnairePageAfter = () => {
                             <PrimaryButton text={t('next')} onClick={() => tryAdvance(missingIds, handleNext)} />
                         ) : (
                             <PrimaryButton
-                                text={isSubmitting ? t('submitting') : t('submit')}
+                                text={isSubmitting ? <SendingLabel text={t('submitting')} /> : t('submit')}
                                 onClick={() => tryAdvance(missingIds, handleSubmit)}
                                 disabled={isSubmitting}
                             />
                         )}
                     </div>
+
+                    <SubmitStatus submitting={isSubmitting} error={submitError} />
 
                     <ProgressIndicator current={screens.screenNumber} total={screens.screenTotal} />
 

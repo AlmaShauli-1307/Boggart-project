@@ -200,7 +200,11 @@ const translations = {
 
     // Buttons
     submit: 'שלח',
-    submitting: 'שולח...',
+    submitting: 'שולח',
+    submitWait: 'שולחים את התשובות. זה יכול לקחת עד דקה — נא לא לסגור את הדף.',
+    submitFailedTitle: 'לא הצלחנו לשמור את התשובות',
+    submitFailedText: 'התשובות שלך לא נמחקו. בדוק/י את החיבור לאינטרנט ולחץ/י שוב על הכפתור כדי לשלוח.',
+    submitFailedCode: 'קוד שגיאה (לצוות המחקר)',
 
     // Questionnaire navigation
     pageOf: 'עמוד {current} מתוך {total}',
@@ -441,7 +445,11 @@ const translations = {
 
     // Buttons
     submit: 'SUBMIT',
-    submitting: 'SUBMITTING...',
+    submitting: 'SENDING',
+    submitWait: "Sending your answers. This can take up to a minute — please don't close the page.",
+    submitFailedTitle: "We couldn't save your answers",
+    submitFailedText: 'Your answers were not deleted. Check your internet connection and press the button again to send.',
+    submitFailedCode: 'Error code (for the research team)',
 
     // Questionnaire navigation
     pageOf: 'Page {current} of {total}',

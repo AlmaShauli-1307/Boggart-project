@@ -8,6 +8,8 @@ import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
 import PartBand, { partClassName } from '../generalComponents/PartBand';
+import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import { postWithRetry } from '../generalComponents/submitForm';
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
@@ -30,6 +32,7 @@ const QuestionnairePageBefore = () => {
     const [pageData, setPageData] = useState({ title: '', instructions: '' });
     const [totalPages, setTotalPages] = useState(1);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState(null);
     const [currentScale, setCurrentScale] = useState({});
     const [showScale, setShowScale] = useState(false);
 
@@ -214,29 +217,23 @@ const QuestionnairePageBefore = () => {
         }
 
         setIsSubmitting(true);
+        setSubmitError(null);
         const API_BASE_URL = process.env.REACT_APP_API_URL;
 
+        // On failure the participant STAYS on this page with all answers kept
+        // (it used to send them to another page, which deleted everything).
         try {
-            const requestBody = { answers: responses, introData };
-            const response = await fetch(`${API_BASE_URL}/submit-form1`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(requestBody),
-            });
-
-            const data = await response.json();
-
-            if (data.form1Id) {
+            const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form1`, { answers: responses, introData });
+            if (ok && data.form1Id) {
                 // short 'part 1 done → part 2' screen, then the boggart questionnaire
                 navigate('/next-part', { state: { part: 2, next: `/form2?form1Id=${data.form1Id}&intensity=${responses[24]}` } });
-            } else {
-                alert('Form 1 submitted but no ID received');
-                navigate('/landing-boggart');
+                return;
             }
+            console.error('❌ Form 1 — server did not save:', data);
+            setSubmitError({ code: data.errorCode || 'NO_ID' });
         } catch (error) {
             console.error('❌ Error submitting Form 1:', error);
-            alert('An error occurred while submitting Form 1.');
-            navigate('/landing-boggart');
+            setSubmitError({ code: error.code });
         }
         setIsSubmitting(false);
     };
@@ -413,12 +410,14 @@ const QuestionnairePageBefore = () => {
                             />
                         ) : (
                             <PrimaryButton
-                                text={isSubmitting ? t('submitting') : t('submit')}
+                                text={isSubmitting ? <SendingLabel text={t('submitting')} /> : t('submit')}
                                 onClick={() => tryAdvance(missingIds, handleSubmit)}
                                 disabled={isSubmitting}
                             />
                         )}
                     </div>
+
+                    <SubmitStatus submitting={isSubmitting} error={submitError} />
 
                     <ProgressIndicator current={screens.screenNumber} total={screens.screenTotal} />
 

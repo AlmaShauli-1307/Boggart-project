@@ -13,12 +13,15 @@ import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestio
 import ScrollHint from '../generalComponents/ScrollHint';
 import CustomStyledSelect from "../generalComponents/CustomStyledSelect";
 import PartBand, { partClassName } from '../generalComponents/PartBand';
+import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import { postWithRetry } from '../generalComponents/submitForm';
 
 const PersonalQuestionnaire = () => {
     const navigate = useNavigate();
     const { t, language } = useLanguage();
     const [responses, setResponses] = useState({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState(null);
     const [errorMessage, setErrorMessage] = useState("");
     const [currentStep, setCurrentStep] = useState(1);
     const totalSteps = 2;
@@ -241,21 +244,17 @@ const PersonalQuestionnaire = () => {
 
         setIsSubmitting(true);
         setErrorMessage("");
+        setSubmitError(null);
         const API_BASE_URL = process.env.REACT_APP_API_URL;
 
         try {
-            const response = await fetch(`${API_BASE_URL}/submit-personal-info`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    answers: responses,
-                    form1Id: parseInt(form1Id)
-                }),
+            // retries on connection/server errors; a rejected username is not retried
+            const { ok, status, data } = await postWithRetry(`${API_BASE_URL}/submit-personal-info`, {
+                answers: responses,
+                form1Id: parseInt(form1Id)
             });
 
-            const data = await response.json();
-
-            if (response.ok) {
+            if (ok) {
                 console.log('✅ Form personal - Saved successfully:', data);
                 navigate('/meet-your-pain', {
                     state: {
@@ -273,13 +272,15 @@ const PersonalQuestionnaire = () => {
                     setErrorMessage(language === 'he' ? "שם המשתמש כבר תפוס, בחר שם אחר" : "Username already taken. Please choose another.");
                 } else if (data.error === "PASSWORD_TAKEN") {
                     setErrorMessage(language === 'he' ? "הסיסמה כבר קיימת במערכת, בחר סיסמה אחרת" : "This password is already taken. Please choose another.");
-                } else {
+                } else if (status < 500) {
                     setErrorMessage(data.message || "Error submitting data");
+                } else {
+                    setSubmitError({ code: data.errorCode || `HTTP_${status}` });
                 }
             }
         } catch (error) {
             console.error('❌ Error submitting personal info:', error);
-            setErrorMessage("Connection error to local server.");
+            setSubmitError({ code: error.code });
         }
         setIsSubmitting(false);
     };
@@ -418,12 +419,14 @@ const PersonalQuestionnaire = () => {
                             />
                         ) : (
                             <PrimaryButton
-                                text={isSubmitting ? t('submitting') : t('submit')}
+                                text={isSubmitting ? <SendingLabel text={t('submitting')} /> : t('submit')}
                                 onClick={() => tryAdvance(missingIds, handleSubmit)}
                                 disabled={isSubmitting}
                             />
                         )}
                     </div>
+
+                    <SubmitStatus submitting={isSubmitting} error={submitError} />
                 </main>
             </div>
         </div>

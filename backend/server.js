@@ -182,6 +182,14 @@ function generatePainDescription(answers, intensityFromForm1) {
 let globalPool = null;
 
 // Manages the secure connection pool to Azure SQL Database.
+// Short code shown to the participant ("error code for the research team"),
+// e.g. DB_2628 = text too long for its column, ETIMEOUT = database did not answer.
+function dbErrorCode(error) {
+    if (error && error.number) return `DB_${error.number}`;
+    if (error && error.code) return String(error.code);
+    return 'DB_ERROR';
+}
+
 async function getDbConnection() {
     try {
         if (globalPool) {
@@ -189,6 +197,8 @@ async function getDbConnection() {
                 await globalPool.request().query('SELECT 1');
                 return globalPool;
             } catch (e) {
+                // the old connection broke: close it and open a new one below
+                globalPool.close().catch(() => {});
                 globalPool = null;
             }
         }
@@ -200,7 +210,9 @@ async function getDbConnection() {
         const params = {};
         connectionString.split(';').forEach(pair => {
             if (pair.trim()) {
-                const [key, value] = pair.split('=');
+                const eq = pair.indexOf('=');
+                const key = eq > 0 ? pair.slice(0, eq) : '';
+                const value = eq > 0 ? pair.slice(eq + 1) : '';
                 if (key && value) params[key.trim()] = value.trim();
             }
         });
@@ -210,17 +222,30 @@ async function getDbConnection() {
             database: params['Initial Catalog'] || params.Database,
             user: params['User ID'] || params['User Id'],
             password: params.Password,
+            // mssql reads the timeouts at this level; inside `options` the
+            // connection timeout was ignored (default 15s), which is too short
+            // when the Azure database is waking up after a quiet period.
+            connectionTimeout: 60000,
+            requestTimeout: 60000,
             options: {
                 encrypt: true,
                 trustServerCertificate: false,
-                connectionTimeout: 30000,
-                requestTimeout: 30000,
                 enableArithAbort: true
             },
             pool: { max: 10, min: 0, idleTimeoutMillis: 30000 }
         };
 
-        globalPool = await sql.connect(config);
+        // one more try if the first connection fails (e.g. database waking up)
+        for (let attempt = 1; ; attempt++) {
+            try {
+                globalPool = await new sql.ConnectionPool(config).connect();
+                break;
+            } catch (connectError) {
+                console.error(`❌ Azure SQL connect attempt ${attempt} failed:`, connectError.message);
+                if (attempt >= 2) throw connectError;
+                await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+        }
         console.log('✅ Connected to Azure SQL Server successfully!');
         return globalPool;
 
@@ -455,8 +480,9 @@ app.post('/submit-form1', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('❌ Form1 Database Error:', error.message);
+        console.error('❌ Form1 Database Error:', error.message, '| number:', error.number, '| code:', error.code);
         res.status(500).json({
+            errorCode: dbErrorCode(error),
             message: 'Error saving Form 1 questionnaire to Azure SQL',
             error: error.message,
             success: false
@@ -540,8 +566,9 @@ app.post('/submit-form2', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('❌ Form2 Database Error:', error.message);
+        console.error('❌ Form2 Database Error:', error.message, '| number:', error.number, '| code:', error.code);
         res.status(500).json({
+            errorCode: dbErrorCode(error),
             message: 'Error saving Form 2 answers to Azure SQL',
             error: error.message,
             success: false
@@ -640,8 +667,9 @@ app.post('/submit-personal-info', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('❌ Personal Info Database Error:', error.message);
+        console.error('❌ Personal Info Database Error:', error.message, '| number:', error.number, '| code:', error.code);
         res.status(500).json({
+            errorCode: dbErrorCode(error),
             message: 'Error saving personal info to Azure SQL',
             error: error.message,
             success: false
@@ -798,8 +826,9 @@ app.post('/submit-form3', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('❌ Form3 Database Error:', error.message);
+        console.error('❌ Form3 Database Error:', error.message, '| number:', error.number, '| code:', error.code);
         res.status(500).json({
+            errorCode: dbErrorCode(error),
             message: 'Error saving Form3 answers to Azure SQL',
             error: error.message,
             success: false
@@ -1549,7 +1578,7 @@ app.get('/', (req, res) => {
 
 process.on('SIGINT', async () => {
     console.log('🔌 Closing Azure SQL connections...');
-    await sql.close();
+    if (globalPool) await globalPool.close();
     process.exit(0);
 });
 

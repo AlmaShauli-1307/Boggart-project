@@ -7,6 +7,8 @@ import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
 import PartBand, { partClassName } from '../generalComponents/PartBand';
+import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import { postWithRetry } from '../generalComponents/submitForm';
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
@@ -29,6 +31,7 @@ const DetailedQuestionnairePage = () => {
     const [pageData, setPageData] = useState({ title: '', instructions: '' });
     const [totalPages, setTotalPages] = useState(1);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState(null);
     const [selectedBodyParts, setSelectedBodyParts] = useState([]);
     const [form1Id, setForm1Id] = useState(null);
     const [intensityFromForm1, setIntensityFromForm1] = useState(null);
@@ -210,6 +213,7 @@ const DetailedQuestionnairePage = () => {
 
     const handleSubmit = async () => {
         setIsSubmitting(true);
+        setSubmitError(null);
 
         try {
             if (isDemo) {
@@ -240,20 +244,15 @@ const DetailedQuestionnairePage = () => {
             console.log('📤 Form2 - Submitting with form1Id:', form1Id);
             console.log('📤 Form2 - Submitting responses:', responses);
 
-            const response = await fetch(`${API_BASE_URL}/submit-form2`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    answers: responses,
-                    form1Id: parseInt(form1Id),
-                    intensityFromForm1: intensityFromForm1
-                }),
+            // retries automatically; on failure the answers stay on this page
+            const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form2`, {
+                answers: responses,
+                form1Id: parseInt(form1Id),
+                intensityFromForm1: intensityFromForm1
             });
-
-            const data = await response.json();
             console.log('✅ Form2 - Response from server:', data);
 
-            if (response.ok) {
+            if (ok) {
                 if (data.prompt) {
                     startImageGeneration(data.prompt, form1Id);
                 }
@@ -270,13 +269,13 @@ const DetailedQuestionnairePage = () => {
                         }
                     }
                 });
-            } else {
-                throw new Error(data.message || 'Form 2 submission failed');
+                return;
             }
-
+            console.error('❌ Form 2 — server did not save:', data);
+            setSubmitError({ code: data.errorCode || 'NOT_SAVED' });
         } catch (error) {
             console.error('❌ Error submitting Form 2:', error);
-            alert('Error submitting Form 2: ' + error.message);
+            setSubmitError({ code: error.code });
         }
         setIsSubmitting(false);
     };
@@ -461,12 +460,14 @@ const DetailedQuestionnairePage = () => {
                             />
                         ) : (
                             <PrimaryButton
-                                text={isSubmitting ? t('submitting') : t('visualize')}
+                                text={isSubmitting ? <SendingLabel text={t('submitting')} /> : t('visualize')}
                                 onClick={() => tryAdvance(missingIds, handleSubmit)}
                                 disabled={isSubmitting || (!form1Id && !isDemo)}
                             />
                         )}
                     </div>
+
+                    <SubmitStatus submitting={isSubmitting} error={submitError} />
 
                     <ProgressIndicator current={screens.screenNumber} total={screens.screenTotal} />
 
