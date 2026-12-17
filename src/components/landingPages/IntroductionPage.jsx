@@ -94,7 +94,7 @@ const IntroductionPage = () => {
                                 className="form-input"
                                 value={formData.fullName}
                                 onChange={(e) => handleInputChange('fullName', e.target.value)}
-                                placeholder="Enter your full name"
+                                placeholder={t('introNamePlaceholder')}
                                 required
                             />
                         </div>
@@ -103,13 +103,17 @@ const IntroductionPage = () => {
                             <label htmlFor="phoneNumber" className="form-label">
                                 {t('introPhoneNumber')}
                             </label>
+                            {/* phone keypad on mobiles; only digits, spaces, '-' and '+' are kept */}
                             <input
                                 id="phoneNumber"
-                                type="text"
+                                type="tel"
+                                inputMode="tel"
+                                autoComplete="tel"
+                                dir="ltr"
                                 className="form-input"
                                 value={formData.phoneNumber}
-                                onChange={(e) => handleInputChange('phoneNumber', e.target.value)}
-                                placeholder="Enter your phone number"
+                                onChange={(e) => handleInputChange('phoneNumber', e.target.value.replace(/[^\d\s+-]/g, ''))}
+                                placeholder={t('introPhonePlaceholder')}
                                 required
                             />
                         </div>

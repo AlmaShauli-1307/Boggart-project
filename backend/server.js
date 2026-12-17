@@ -182,6 +182,13 @@ function generatePainDescription(answers, intensityFromForm1) {
 let globalPool = null;
 
 // Manages the secure connection pool to Azure SQL Database.
+function normalizePhone(phone) {
+    if (phone === undefined || phone === null) return null;
+    let digits = String(phone).replace(/\D/g, '');
+    if (digits.startsWith('972')) digits = '0' + digits.slice(3);
+    return digits || null;
+}
+
 // Short code shown to the participant ("error code for the research team"),
 // e.g. DB_2628 = text too long for its column, ETIMEOUT = database did not answer.
 function dbErrorCode(error) {
@@ -455,7 +462,10 @@ app.post('/submit-form1', async (req, res) => {
 
         const request = pool.request();
         request.input('participantName', introData?.fullName || null);
-        request.input('participantPhoneNumber', introData?.phoneNumber || null);
+        // The phone is typed freely ("050-1234567", "+972 50…"). The column was
+        // INT, so any dash/space/+ made the whole save fail. Keep digits only,
+        // +972 → 0. (After the column becomes NVARCHAR the leading 0 is kept.)
+        request.input('participantPhoneNumber', normalizePhone(introData?.phoneNumber));
         request.input('participantDate', introData?.date || null);
 
         values.forEach((value, index) => {
