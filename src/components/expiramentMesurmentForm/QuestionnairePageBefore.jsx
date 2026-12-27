@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../LanguageContext';
 import LanguageToggle from '../LanguageButton';
 import Papa from 'papaparse';
@@ -8,8 +8,8 @@ import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
 import PartBand, { partClassName } from '../generalComponents/PartBand';
-import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
-import { postWithRetry } from '../generalComponents/submitForm';
+import SubmitStatus, { SendingLabel, LoadingSaved } from '../generalComponents/SubmitStatus';
+import { fetchProgress, isLoggedIn, useProgressSaver } from '../generalComponents/session';
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
@@ -23,8 +23,6 @@ import InputQuestion from '../generalComponents/InputQuestion';
 // Question numbers in First_Questionnaire.csv (BPI-SF part)
 const YES_NO_QUESTION_ID = 63;
 const BODY_MAP_QUESTION_ID = 64;
-// the boggart's mood comes from the pain rating 0–10 (VAS, question 0)
-const PAIN_INTENSITY_QUESTION_ID = 0;
 
 const QuestionnairePageBefore = () => {
     const navigate = useNavigate();
@@ -43,8 +41,10 @@ const QuestionnairePageBefore = () => {
     const [selectedBodyParts, setSelectedBodyParts] = useState([]);
     const [mostPainfulPart, setMostPainfulPart] = useState(null);
 
-    const location = useLocation();
-    const introData = location.state?.introData || null;
+    // answers are saved on the server after every page; coming back (login,
+    // refresh, or the browser's Back button) continues from the saved page
+    const saveProgress = useProgressSaver('form1');
+    const [restored, setRestored] = useState(false);
 
     // Phones: at most 3 questions per screen (UX 3.3)
     const screens = useQuestionScreens({
@@ -57,12 +57,38 @@ const QuestionnairePageBefore = () => {
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 
     useEffect(() => {
-        if (!introData) {
-            console.warn('⚠️ No introData found, redirecting to introduction page');
-            navigate('/introduction');
-            return;
-        }
-    }, [introData, navigate]);
+        if (!isLoggedIn()) navigate('/introduction', { replace: true });
+    }, [navigate]);
+
+    // continue from what was saved (once the questions are loaded)
+    useEffect(() => {
+        if (restored || questions.length === 0) return;
+        let cancelled = false;
+        fetchProgress().then(progress => {
+            // (from the questions themselves: lastPage may not be updated yet)
+            const lastPage = Math.max(...questions.map(q => Number(q.Page)).filter(Number.isFinite));
+            if (cancelled) return;
+            if (!progress) { navigate('/introduction', { replace: true }); return; }
+            const saved = progress.form1;
+            if (saved && Object.keys(saved.answers).length > 0) {
+                setResponses(saved.answers);
+                const map = saved.answers[BODY_MAP_QUESTION_ID];
+                if (map && typeof map === 'object') {
+                    setSelectedBodyParts(map.painAreas || []);
+                    setMostPainfulPart(map.mostPainful ?? null);
+                }
+                // finished already (came back with Back): show the last screen
+                const page = saved.status === 'completed' ? lastPage : Math.min(saved.page, lastPage);
+                const sub = saved.status === 'completed' ? screens.screensInPage(lastPage) - 1 : saved.sub;
+                setCurrentPage(page);
+                updatePageData(questions, page);
+                screens.goToScreen(sub);
+            }
+            setRestored(true);
+        });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [questions, restored]);
 
     useEffect(() => {
         fetch(`/First_Questionnaire.csv`)
@@ -184,6 +210,10 @@ const QuestionnairePageBefore = () => {
     };
 
     const handlePrevious = () => {
+        const target = screens.subPage > 0
+            ? { page: currentPage, sub: screens.subPage - 1 }
+            : { page: Math.max(1, currentPage - 1), sub: currentPage > 1 ? screens.screensInPage(currentPage - 1) - 1 : 0 };
+        saveProgress({ answers: responses, ...target });
         if (screens.subPage > 0) {
             screens.prevSubPage();
             return;
@@ -199,6 +229,10 @@ const QuestionnairePageBefore = () => {
     };
 
     const handleNext = () => {
+        saveProgress({
+            answers: responses,
+            ...(screens.isLastScreenOfPage ? { page: currentPage + 1, sub: 0 } : { page: currentPage, sub: screens.subPage + 1 }),
+        });
         if (!screens.isLastScreenOfPage) {
             screens.nextSubPage();
             return;
@@ -214,27 +248,20 @@ const QuestionnairePageBefore = () => {
     };
 
     const handleSubmit = async () => {
-        if (!introData) {
-            alert('Error: Missing consent data. Please start from the beginning.');
-            navigate('/introduction');
-            return;
-        }
-
         setIsSubmitting(true);
         setSubmitError(null);
-        const API_BASE_URL = process.env.REACT_APP_API_URL;
 
-        // On failure the participant STAYS on this page with all answers kept
-        // (it used to send them to another page, which deleted everything).
+        // On failure the participant STAYS on this page with all answers kept.
         try {
-            const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form1`, { answers: responses, introData });
-            if (ok && data.form1Id) {
+            const { ok, data } = await saveProgress({ answers: responses, page: currentPage, sub: screens.subPage, done: true });
+            if (ok) {
                 // short 'part 1 done → part 2' screen, then the boggart questionnaire
-                navigate('/next-part', { state: { part: 2, next: `/form2?form1Id=${data.form1Id}&intensity=${responses[PAIN_INTENSITY_QUESTION_ID]}` } });
+                navigate('/next-part', { state: { part: 2, next: '/form2' } });
                 return;
             }
             console.error('❌ Form 1 — server did not save:', data);
-            setSubmitError({ code: data.errorCode || 'NO_ID' });
+            if (data.error === 'NOT_LOGGED_IN' || data.error === 'SESSION_EXPIRED') { navigate('/login'); return; }
+            setSubmitError({ code: data.errorCode || data.error || 'NOT_SAVED' });
         } catch (error) {
             console.error('❌ Error submitting Form 1:', error);
             setSubmitError({ code: error.code });
@@ -311,6 +338,16 @@ const QuestionnairePageBefore = () => {
             {element}
         </QuestionShell>
     );
+
+    if (!restored) {
+        return (
+            <div className={`form-page ${partClassName(1)}`} lang={language}>
+                <LanguageToggle />
+                <header className="form-header"><img src={logo} alt="Boggart" className="logo-image" /></header>
+                <div className="form-container"><main className="form-content"><PartBand part={1} /><LoadingSaved /></main></div>
+            </div>
+        );
+    }
 
     return (
         <div className={`form-page ${partClassName(1)}`} lang={language}>

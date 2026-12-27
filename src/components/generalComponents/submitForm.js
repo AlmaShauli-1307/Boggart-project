@@ -14,7 +14,7 @@ const ATTEMPTS = 3;
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-export async function postWithRetry(url, body, { attempts = ATTEMPTS, timeoutMs = TIMEOUT_MS } = {}) {
+export async function postWithRetry(url, body, { attempts = ATTEMPTS, timeoutMs = TIMEOUT_MS, headers = {} } = {}) {
     let lastError = null;
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -23,7 +23,7 @@ export async function postWithRetry(url, body, { attempts = ATTEMPTS, timeoutMs 
         try {
             const response = await fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...headers },
                 body: JSON.stringify(body),
                 signal: controller.signal,
             });

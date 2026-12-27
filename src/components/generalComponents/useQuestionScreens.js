@@ -74,6 +74,9 @@ const useQuestionScreens = ({
         prevSubPage: () => setSubPage(s => s - 1),
         // after moving to another questionnaire page
         enterPage: (page, fromEnd = false) => setSubPage(fromEnd ? screensOf(page).length - 1 : 0),
+        // continuing a saved questionnaire: a given screen of a page
+        goToScreen: (sub) => setSubPage(Math.max(0, sub || 0)),
+        screensInPage: (page) => screensOf(page).length,
     };
 };
 

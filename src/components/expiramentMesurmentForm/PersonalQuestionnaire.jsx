@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLanguage } from '../LanguageContext';
 import LanguageToggle from '../LanguageButton';
 import { getNames } from 'country-list';
@@ -13,8 +13,8 @@ import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestio
 import ScrollHint from '../generalComponents/ScrollHint';
 import CustomStyledSelect from "../generalComponents/CustomStyledSelect";
 import PartBand, { partClassName } from '../generalComponents/PartBand';
-import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
-import { postWithRetry } from '../generalComponents/submitForm';
+import SubmitStatus, { SendingLabel, LoadingSaved } from '../generalComponents/SubmitStatus';
+import { fetchProgress, getUser, isLoggedIn, useProgressSaver } from '../generalComponents/session';
 
 const PersonalQuestionnaire = () => {
     const navigate = useNavigate();
@@ -26,8 +26,29 @@ const PersonalQuestionnaire = () => {
     const [currentStep, setCurrentStep] = useState(1);
     const totalSteps = 2;
     const location = useLocation();
-    const form1Id = location.state?.form1Id || null;
-    const promptText = location.state?.prompt || "";
+    const form1Id = location.state?.form1Id || getUser()?.form1Id || null;
+    const [promptText, setPromptText] = useState(location.state?.prompt || "");
+    // saved on the server after each step; continues from there
+    const saveProgress = useProgressSaver('personal');
+    const [restored, setRestored] = useState(false);
+
+    useEffect(() => {
+        if (!isLoggedIn()) { navigate('/login', { replace: true }); return; }
+        let cancelled = false;
+        fetchProgress().then(progress => {
+            if (cancelled) return;
+            if (!progress) { navigate('/login', { replace: true }); return; }
+            if (!promptText && progress.form2?.prompt) setPromptText(progress.form2.prompt);
+            const saved = progress.personal;
+            if (saved && Object.keys(saved.answers).length > 0) {
+                setResponses(saved.answers);
+                setCurrentStep(saved.status === 'completed' ? totalSteps : Math.min(Math.max(saved.page, 1), totalSteps));
+            }
+            setRestored(true);
+        });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // Mother-tongue list: shown in the site's language (Hebrew names on the
     // Hebrew site), sorted alphabetically. The saved value stays the English
@@ -95,18 +116,7 @@ const PersonalQuestionnaire = () => {
     }, [language, t]);
 
     const step1Questions = useMemo(() => [
-        {
-            id: "username",
-            text: language === 'he' ? "שם משתמש" : "Username",
-            options: [],
-            questionType: "shortText",
-        },
-        {
-            id: "password",
-            text: language === 'he' ? "סיסמה" : "Password",
-            options: [],
-            questionType: "password",
-        },
+        // username / password / e-mail are chosen right after the consent form
         { id: 136, text: t('name'), options: [], questionType: "shortText" },
         { id: 137, text: t('birthDate'), options: [], questionType: "date" },
         { id: 138, text: t('age'), options: [], questionType: "number" },
@@ -245,33 +255,24 @@ const PersonalQuestionnaire = () => {
 
     const handleNext = () => {
         if (isStep1Complete) {
+            saveProgress({ answers: responses, page: 2 });
             setCurrentStep(2);
         }
     };
 
     const handleBack = () => {
+        saveProgress({ answers: responses, page: 1 });
         setCurrentStep(1);
     };
 
     const handleSubmit = async () => {
-        if (!form1Id) {
-            console.error('❌ Form3 - No form1Id available');
-            alert(t('errorMissingConnection'));
-            navigate('/questionnaire-before');
-            return;
-        }
-
         setIsSubmitting(true);
         setErrorMessage("");
         setSubmitError(null);
-        const API_BASE_URL = process.env.REACT_APP_API_URL;
 
         try {
-            // retries on connection/server errors; a rejected username is not retried
-            const { ok, status, data } = await postWithRetry(`${API_BASE_URL}/submit-personal-info`, {
-                answers: responses,
-                form1Id: parseInt(form1Id)
-            });
+            // retries on connection/server errors; on failure the answers stay here
+            const { ok, status, data } = await saveProgress({ answers: responses, page: currentStep, done: true });
 
             if (ok) {
                 console.log('✅ Form personal - Saved successfully:', data);
@@ -286,18 +287,12 @@ const PersonalQuestionnaire = () => {
                         allAnswers: { ...location.state?.detailedAnswers, ...responses }
                     }
                 });
+            } else if (data.error === 'NOT_LOGGED_IN' || data.error === 'SESSION_EXPIRED') {
+                navigate('/login');
+            } else if (status < 500) {
+                setErrorMessage(data.message || data.error || "Error submitting data");
             } else {
-                if (data.error === "USERNAME_TAKEN") {
-                    setErrorMessage(language === 'he' ? "שם המשתמש כבר תפוס, בחר שם אחר" : "Username already taken. Please choose another.");
-                } else if (data.error === "TOO_LONG") {
-                    setErrorMessage(language === 'he'
-                        ? `שם המשתמש או הסיסמה ארוכים מדי (עד ${data.usernameMax || data.passwordMax} תווים). בחר/י קצרים יותר.`
-                        : `The username or password is too long (up to ${data.usernameMax || data.passwordMax} characters). Please choose shorter ones.`);
-                } else if (status < 500) {
-                    setErrorMessage(data.message || "Error submitting data");
-                } else {
-                    setSubmitError({ code: data.errorCode || `HTTP_${status}` });
-                }
+                setSubmitError({ code: data.errorCode || `HTTP_${status}` });
             }
         } catch (error) {
             console.error('❌ Error submitting personal info:', error);
@@ -314,7 +309,7 @@ const PersonalQuestionnaire = () => {
                     <input
                         id={question.id}
                         type={question.questionType === "password" ? "password" : "text"}
-                        maxLength={question.id === 'username' || question.id === 'password' ? 50 : question.id === 136 ? 100 : 200}
+                        maxLength={question.id === 136 ? 100 : 200}
                         className="input-personal-question-field"
                         value={responses[question.id] || ''}
                         onChange={(e) => handleOptionSelect(question.id, e.target.value)}
@@ -386,6 +381,16 @@ const PersonalQuestionnaire = () => {
         }
         return null;
     };
+
+    if (!restored) {
+        return (
+            <div className={`form-page ${partClassName(3)}`} lang={language}>
+                <LanguageToggle />
+                <header className="form-header"><img src={logo} alt="Boggart" className="logo-image" /></header>
+                <div className="form-container"><main className="form-content"><PartBand part={3} /><LoadingSaved /></main></div>
+            </div>
+        );
+    }
 
     return (
         <div className={`form-page ${partClassName(3)}`} dir={language === 'he' ? 'rtl' : 'ltr'} lang={language}>

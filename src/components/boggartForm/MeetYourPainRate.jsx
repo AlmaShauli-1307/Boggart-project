@@ -6,6 +6,8 @@ import '../boggartForm/MeetYourPainRate.css';
 import demoBoggart from '../../images/demoBoggart.png';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
+import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import { apiPost, getUser } from '../generalComponents/session';
 
 
 const MeetYourPainRate = () => {
@@ -16,7 +18,8 @@ const MeetYourPainRate = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const location = useLocation();
     const isDemo = location.state?.isDemo || false;
-    const form1Id = location.state?.form1Id || null;
+    const form1Id = location.state?.form1Id || getUser()?.form1Id || null;
+    const [submitError, setSubmitError] = useState(null);
     const selectedImage = location.state?.selectedImage || demoBoggart;
     const pageData = { instructions: t('introMeetYourPainRate') };
     const questions = React.useMemo(() => [
@@ -88,38 +91,22 @@ const MeetYourPainRate = () => {
             return;
         }
 
-        setIsSubmitting(true)
-        const API_BASE_URL = process.env.REACT_APP_API_URL;
+        setIsSubmitting(true);
+        setSubmitError(null);
+        // retries automatically; on failure the participant stays here with the answers
         try {
-
-            console.log('📤 Form-meet - Submitting with form1Id:', form1Id);
-            console.log('📤 Form-meet - Submitting responses:', responses);
-            const response = await fetch(`${API_BASE_URL}/submit-meet-your-pain`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    answers: responses,
-                    form1Id: parseInt(form1Id)
-                }),
-            });
-
-            const data = await response.json();
-            console.log('✅ Form-meet - Response from server:', data);
-
-            if (response.ok) {
-                console.log('🎯 Form-meet - Success! Navigating to Form3 with form1Id:', form1Id);
-                navigate('/completion', {
-                    state: { form1Id: form1Id }
-                });
-            } else {
-                throw new Error(data.error || 'Server error');
+            const { ok, data } = await apiPost('/submit-meet-your-pain', { answers: responses, form1Id: parseInt(form1Id) });
+            if (ok) {
+                navigate('/completion', { state: { form1Id: form1Id } });
+                return;
             }
-
+            console.error('❌ Meet your pain — server did not save:', data);
+            setSubmitError({ code: data.errorCode || data.error || 'NOT_SAVED' });
         } catch (error) {
             console.error('❌ Error submitting answers:', error);
-            navigate('/completion');
-            setIsSubmitting(false);
+            setSubmitError({ code: error.code });
         }
+        setIsSubmitting(false);
     };
 
     return (
@@ -196,11 +183,12 @@ const MeetYourPainRate = () => {
 
                     <div className="navigation">
                         <PrimaryButton
-                            text={t('next')}
+                            text={isSubmitting ? <SendingLabel text={t('submitting')} /> : t('next')}
                             onClick={handleSubmit}
                             disabled={!allQuestionsAnswered || isSubmitting}
                         />
                     </div>
+                    <SubmitStatus submitting={isSubmitting} error={submitError} />
                 </main>
             </div >
         </div >

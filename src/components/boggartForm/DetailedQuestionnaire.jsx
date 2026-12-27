@@ -8,8 +8,8 @@ import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
 import PartBand, { partClassName } from '../generalComponents/PartBand';
 
-import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
-import { postWithRetry } from '../generalComponents/submitForm';
+import SubmitStatus, { SendingLabel, LoadingSaved } from '../generalComponents/SubmitStatus';
+import { fetchProgress, getUser, isLoggedIn, useProgressSaver } from '../generalComponents/session';
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
@@ -19,7 +19,7 @@ import BodyMapQuestionnaire from "./BodyMapQuestionnaire";
 import InputQuestion from "../generalComponents/InputQuestion";
 import ColorWheelQuestion from "./ColorWheelQuestion";
 import CheckboxQuestion from "../generalComponents/CheckboxQuestion";
-import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 // "Where do you feel the pain?" in Second_Questionnaire.csv
 const BODY_MAP_QUESTION_ID = 79;
@@ -27,7 +27,6 @@ const BODY_MAP_QUESTION_ID = 79;
 const DetailedQuestionnairePage = () => {
     const navigate = useNavigate();
     const { t, language } = useLanguage();
-    const [searchParams] = useSearchParams();
     const [questions, setQuestions] = useState([]);
     const [responses, setResponses] = useState({});
     const [others, setOthers] = useState({});
@@ -38,10 +37,12 @@ const DetailedQuestionnairePage = () => {
     const [submitError, setSubmitError] = useState(null);
     const [selectedBodyParts, setSelectedBodyParts] = useState([]);
     const [form1Id, setForm1Id] = useState(null);
-    const [intensityFromForm1, setIntensityFromForm1] = useState(null);
     const location = useLocation();
     const isDemo = location.state?.isDemo || false;
     const API_BASE_URL = process.env.REACT_APP_API_URL;
+    // saved on the server after every page; continues from there
+    const saveProgress = useProgressSaver('form2');
+    const [restored, setRestored] = useState(isDemo);
 
     // Phones: at most 3 questions per screen (UX 3.3)
     const screens = useQuestionScreens({
@@ -50,50 +51,46 @@ const DetailedQuestionnairePage = () => {
     });
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 
+    // the participant comes from the login token (not from the address bar)
     useEffect(() => {
         if (isDemo) {
             console.log('🎭 Demo mode - skipping form1Id check');
             setForm1Id('demo');
             return;
         }
-
-        const urlForm1Id = searchParams.get('form1Id');
-        const urlIntensity = searchParams.get('intensity');
-
-        if (urlForm1Id) {
-            setForm1Id(urlForm1Id);
-            console.log('📥 Form2 - Got form1Id from URL:', urlForm1Id);
-        } else {
-            console.error('⚠️ Form2 - No form1Id in URL! Redirecting to Form1');
-            alert('Please complete Form 1 first');
-            navigate('/questionnaire-before');
+        if (!isLoggedIn()) {
+            navigate('/login', { replace: true });
+            return;
         }
+        setForm1Id(getUser()?.form1Id || null);
+    }, [navigate, isDemo]);
 
-        if (urlIntensity) {
-            setIntensityFromForm1(parseFloat(urlIntensity));
-        }
-    }, [searchParams, navigate, isDemo]);
-
-    const getLatestForm1Id = async () => {
-
-        try {
-            const response = await fetch(`${API_BASE_URL}/get-latest-form1-id`);
-            const data = await response.json();
-
-            if (data.success && data.form1Id) {
-                setForm1Id(data.form1Id);
-                console.log('📥 Form2 - Got latest form1Id from server:', data.form1Id);
-            } else {
-                console.error('⚠️ Form2 - No form1Id found! Redirecting to Form1');
-                alert('Please complete Form 1 first');
-                navigate('/questionnaire-before');
+    // continue from what was saved (once the questions are loaded)
+    useEffect(() => {
+        if (isDemo || restored || questions.length === 0) return;
+        let cancelled = false;
+        fetchProgress().then(progress => {
+            // (from the questions themselves: lastPage may not be updated yet)
+            const lastPage = Math.max(...questions.map(q => Number(q.Page)).filter(Number.isFinite));
+            if (cancelled) return;
+            if (!progress) { navigate('/login', { replace: true }); return; }
+            if (progress.form1Id) setForm1Id(progress.form1Id);
+            const saved = progress.form2;
+            if (saved && Object.keys(saved.answers).length > 0) {
+                setResponses(saved.answers);
+                if (Array.isArray(saved.answers[BODY_MAP_QUESTION_ID])) setSelectedBodyParts(saved.answers[BODY_MAP_QUESTION_ID]);
+                // finished already (came back with Back): show the last screen
+                const page = saved.status === 'completed' ? lastPage : Math.min(saved.page, lastPage);
+                const sub = saved.status === 'completed' ? screens.screensInPage(lastPage) - 1 : saved.sub;
+                setCurrentPage(page);
+                updatePageData(questions, page);
+                screens.goToScreen(sub);
             }
-        } catch (error) {
-            console.error('❌ Error getting form1Id:', error);
-            alert('Error connecting to server. Please try again.');
-            navigate('/questionnaire-before');
-        }
-    };
+            setRestored(true);
+        });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [questions, restored, isDemo]);
 
     // Load questions from CSV
     useEffect(() => {
@@ -164,6 +161,12 @@ const DetailedQuestionnairePage = () => {
     };
 
     const handlePrevious = () => {
+        if (!isDemo) {
+            const target = screens.subPage > 0
+                ? { page: currentPage, sub: screens.subPage - 1 }
+                : { page: Math.max(1, currentPage - 1), sub: currentPage > 1 ? screens.screensInPage(currentPage - 1) - 1 : 0 };
+            saveProgress({ answers: responses, ...target });
+        }
         if (screens.subPage > 0) {
             screens.prevSubPage();
             return;
@@ -197,6 +200,12 @@ const DetailedQuestionnairePage = () => {
         // Update responses and reset others
         setResponses(updatedResponses);
         setOthers({});
+        if (!isDemo) {
+            saveProgress({
+                answers: updatedResponses,
+                ...(screens.isLastScreenOfPage ? { page: currentPage + 1, sub: 0 } : { page: currentPage, sub: screens.subPage + 1 }),
+            });
+        }
 
         // Next screen within the same page (phones)
         if (!screens.isLastScreenOfPage) {
@@ -240,43 +249,29 @@ const DetailedQuestionnairePage = () => {
                 return;
             }
 
-            if (!form1Id) {
-                alert('Error: Form 1 ID missing.');
-                navigate('/questionnaire-before');
-                return;
-            }
-            console.log('📤 Form2 - Submitting with form1Id:', form1Id);
-            console.log('📤 Form2 - Submitting responses:', responses);
-
-            // retries automatically; on failure the answers stay on this page
-            const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form2`, {
-                answers: responses,
-                form1Id: parseInt(form1Id),
-                intensityFromForm1: intensityFromForm1
-            });
+            // retries automatically; on failure the answers stay on this page.
+            // The server makes the image prompt from these answers and the
+            // pain rating of part 1.
+            const { ok, data } = await saveProgress({ answers: responses, page: currentPage, sub: screens.subPage, done: true });
             console.log('✅ Form2 - Response from server:', data);
 
             if (ok) {
-                if (data.prompt) {
-                    startImageGeneration(data.prompt, form1Id);
-                }
+                // the server never makes a second image for the same participant
+                if (data.prompt && form1Id) startImageGeneration(data.prompt, form1Id);
 
                 // short 'part 2 done → part 3' screen, then personal details
                 navigate('/next-part', {
                     state: {
                         part: 3,
                         next: '/questionnaire-personal',
-                        nextState: {
-                            form1Id: form1Id,
-                            prompt: data.prompt || "",
-                            detailedAnswers: responses
-                        }
+                        nextState: { form1Id: form1Id, prompt: data.prompt || "", detailedAnswers: responses }
                     }
                 });
                 return;
             }
             console.error('❌ Form 2 — server did not save:', data);
-            setSubmitError({ code: data.errorCode || 'NOT_SAVED' });
+            if (data.error === 'NOT_LOGGED_IN' || data.error === 'SESSION_EXPIRED') { navigate('/login'); return; }
+            setSubmitError({ code: data.errorCode || data.error || 'NOT_SAVED' });
         } catch (error) {
             console.error('❌ Error submitting Form 2:', error);
             setSubmitError({ code: error.code });
@@ -370,6 +365,16 @@ const DetailedQuestionnairePage = () => {
             {element}
         </QuestionShell>
     );
+
+    if (!restored) {
+        return (
+            <div className={`form-page ${partClassName(2)}`} lang={language}>
+                <LanguageToggle />
+                <header className="form-header"><img src={logo} alt="Boggart" className="logo-image" /></header>
+                <div className="form-container"><main className="form-content"><PartBand part={2} /><LoadingSaved /></main></div>
+            </div>
+        );
+    }
 
     return (
         <div className={`form-page ${partClassName(2)}`} lang={language}>

@@ -8,7 +8,7 @@
 
    !!! RUN 1 DELETES ALL EXISTING PARTICIPANT DATA !!!
    Run it right before deploying the matching website + server
-   (branch new-questionnaires). The old site does not work with these
+   (branch new-questionnaires: accounts + saving every page). The old site does not work with these
    tables and the new site does not work with the old ones.
    ===================================================================== */
 
@@ -31,13 +31,14 @@ BEGIN TRANSACTION;
 
 -- old data (test participants)
 DELETE FROM UserCreatureHistory;
-DELETE FROM meetYourPain;
-DELETE FROM [form3-personal-info];
 DELETE FROM users;
 
--- old questionnaire tables (question numbers 0..116 / 117..135)
+-- old questionnaire tables (rebuilt below with the new question numbers
+-- and the columns for saving every page)
 DROP TABLE [form2-Boggart];
 DROP TABLE [form1-Questionnaire];
+DROP TABLE [form3-personal-info];
+DROP TABLE [meetYourPain];
 
 -- before + after questionnaires (one row each; [Before/After] says which)
 CREATE TABLE [form1-Questionnaire] (
@@ -127,7 +128,8 @@ CREATE TABLE [form1-Questionnaire] (
     [Before/After]           NVARCHAR(10)   NULL,  -- 'Before' / 'After'
     Number_tested            INT            NULL,  -- the participant's 'Before' id
     status                   NVARCHAR(20)   NULL,  -- in_progress / completed
-    current_page             INT            NULL,
+    current_page             INT            NULL,  -- the page the participant reached
+    answers_json             NVARCHAR(MAX)  NULL,  -- all answers as typed (to continue / go back)
     created_at               DATETIME2      NULL DEFAULT SYSUTCDATETIME(),
     updated_at               DATETIME2      NULL
 );
@@ -159,17 +161,56 @@ CREATE TABLE [form2-Boggart] (
     image_url                NVARCHAR(MAX)  NULL,
     original_ttapi_url       NVARCHAR(MAX)  NULL,
     selected_image_index     INT            NULL,
-    status                   NVARCHAR(20)   NULL,
+    status                   NVARCHAR(20)   NULL,  -- in_progress / completed
     current_page             INT            NULL,
+    answers_json             NVARCHAR(MAX)  NULL,
     created_at               DATETIME       NULL DEFAULT GETDATE(),
     updated_at               DATETIME2      NULL
 );
 
--- personal details: same questions, plus progress columns
-ALTER TABLE [form3-personal-info] ADD
-    status       NVARCHAR(20) NULL,
-    current_page INT          NULL,
-    updated_at   DATETIME2    NULL;
+-- personal details (part 3)
+CREATE TABLE [form3-personal-info] (
+    id                    INT IDENTITY(1,1) PRIMARY KEY,
+    name                  NVARCHAR(255)  NULL,
+    date                  NVARCHAR(50)   NULL,  -- birth date
+    age                   INT            NULL,
+    sex                   NVARCHAR(50)   NULL,
+    religion              NVARCHAR(255)  NULL,
+    nationality           NVARCHAR(255)  NULL,
+    mother_tongue         NVARCHAR(100)  NULL,
+    socio_economic_status NVARCHAR(100)  NULL,
+    education             NVARCHAR(100)  NULL,
+    employment            NVARCHAR(100)  NULL,
+    relationship          NVARCHAR(100)  NULL,
+    chronicPain           NVARCHAR(10)   NULL,
+    painDuration          NVARCHAR(50)   NULL,
+    painLocation          NVARCHAR(100)  NULL,
+    medication            NVARCHAR(10)   NULL,
+    medicationType        NVARCHAR(100)  NULL,
+    psychological         NVARCHAR(10)   NULL,
+    medicalFollowUp       NVARCHAR(10)   NULL,
+    existing_diagnosis    NVARCHAR(MAX)  NULL,
+    Number_tested         INT            NULL,
+    status                NVARCHAR(20)   NULL,
+    current_page          INT            NULL,
+    answers_json          NVARCHAR(MAX)  NULL,
+    created_at            DATETIME2      NULL DEFAULT SYSUTCDATETIME(),
+    updated_at            DATETIME2      NULL
+);
+
+-- "meet your pain" (after choosing the figure)
+CREATE TABLE [meetYourPain] (
+    id                  INT IDENTITY(1,1) PRIMARY KEY,
+    pain_connection     INT            NULL,
+    pain_representation INT            NULL,
+    pain_description    NVARCHAR(MAX)  NULL,
+    threatening_figure  INT            NULL,
+    Number_tested       INT            NULL,
+    created_at          DATETIME2      NULL DEFAULT SYSUTCDATETIME()
+);
+
+-- passwords are now stored encrypted (bcrypt, 60 characters)
+ALTER TABLE users ALTER COLUMN password NVARCHAR(255) NOT NULL;
 
 -- e-mail for "forgot password"
 ALTER TABLE users ADD email NVARCHAR(255) NULL;
@@ -192,7 +233,10 @@ COMMIT;
 -- each e-mail can be registered once
 CREATE UNIQUE INDEX UX_users_email ON users(email) WHERE email IS NOT NULL;
 
--- numbering of the emptied tables starts again from 1
+-- one row per participant in each part (protects against double rows)
+CREATE UNIQUE INDEX UX_form2_participant    ON [form2-Boggart](Number_tested)       WHERE Number_tested IS NOT NULL;
+CREATE UNIQUE INDEX UX_personal_participant ON [form3-personal-info](Number_tested) WHERE Number_tested IS NOT NULL;
+CREATE UNIQUE INDEX UX_meet_participant     ON [meetYourPain](Number_tested)        WHERE Number_tested IS NOT NULL;
+
+-- numbering of users starts again from 1 (the rebuilt tables start from 1 anyway)
 DBCC CHECKIDENT ('users', RESEED, 0);
-DBCC CHECKIDENT ('[form3-personal-info]', RESEED, 0);
-DBCC CHECKIDENT ('meetYourPain', RESEED, 0);

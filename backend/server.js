@@ -474,383 +474,11 @@ async function handleTTAPIProcess(requestId, prompt) {
 }
 
 /* Questionnaire & Data Submission Endpoints */
-
-// Saves the initial questionnaire (Pre-treatment) and creates a participant record.
-app.post('/submit-form1', async (req, res) => {
-    let pool;
-    try {
-        const { answers, introData } = req.body;
-        console.log('📩 Form1 - Received answers:', Object.keys(answers).length, 'answers');
-        console.log('📩 Form1 - Received introData:', introData);
-
-        pool = await getDbConnection();
-
-        const ids = range(0, FORM1_LAST_ID);
-        const values = ids.map(i => asText(answers[i] ?? answers[i.toString()] ?? null));
-
-        const query = `
-            INSERT INTO [form1-Questionnaire] (
-                participant_name, participant_phone_number, participant_date,
-                ${ids.map(i => `q_id_${i}`).join(', ')}, [Before/After]
-            ) VALUES (
-                @participantName, @participantPhoneNumber, @participantDate,
-                ${ids.map((_, i) => `@param${i}`).join(', ')}, @beforeAfter
-            );
-            SELECT SCOPE_IDENTITY() as id;
-        `;
-
-        const request = pool.request();
-        request.input('participantName', fit('form1-Questionnaire', 'participant_name', introData?.fullName || null));
-        // The phone is typed freely ("050-1234567", "+972 50…"). The column was
-        // INT, so any dash/space/+ made the whole save fail. Keep digits only,
-        // +972 → 0. (After the column becomes NVARCHAR the leading 0 is kept.)
-        request.input('participantPhoneNumber', normalizePhone(introData?.phoneNumber));
-        request.input('participantDate', fit('form1-Questionnaire', 'participant_date', introData?.date || null));
-
-        values.forEach((value, index) => {
-            request.input(`param${index}`, fit('form1-Questionnaire', `q_id_${ids[index]}`, value));
-        });
-
-        request.input('beforeAfter', 'Before');
-
-        const result = await request.query(query);
-        const form1Id = result.recordset[0].id;
-
-        await pool.request()
-            .input('form1Id', form1Id)
-            .query('UPDATE [form1-Questionnaire] SET [Number_tested] = @form1Id WHERE id = @form1Id');
-
-        console.log('✅ Form1 - Created record with ID:', form1Id);
-
-        res.status(200).json({
-            message: 'Form 1 questionnaire saved successfully to Azure SQL!',
-            form1Id: form1Id,
-            success: true
-        });
-
-    } catch (error) {
-        console.error('❌ Form1 Database Error:', error.message, '| number:', error.number, '| code:', error.code);
-        res.status(500).json({
-            errorCode: dbErrorCode(error),
-            message: 'Error saving Form 1 questionnaire to Azure SQL',
-            error: error.message,
-            success: false
-        });
-    }
-});
-
-// Saves the "Boggart" creature description and triggers initial prompt generation.
-app.post('/submit-form2', async (req, res) => {
-    let pool;
-    try {
-        const { answers, form1Id, intensityFromForm1, isDemo } = req.body;
-        console.log('📩 Form2 - Received answers. Demo Mode:', isDemo);
-        const prompt = generatePainDescription(answers, intensityFromForm1);
-        if (isDemo || form1Id === 'demo') {
-            console.log('🎭 Demo Mode: skipping SQL insert');
-            return res.status(200).json({
-                message: 'Demo mode: Prompt generated, no DB save.',
-                form1Id: form1Id,
-                prompt: prompt,
-                success: true
-            });
-        }
-
-        console.log('📩 Form2 - Received answers for form1Id:', form1Id);
-        console.log('📩 Form2 - Received intensityFromForm1:', intensityFromForm1);
-        console.log('📩 Form2 - Type:', typeof intensityFromForm1);
-
-        if (!form1Id) {
-            return res.status(400).json({
-                message: 'form1Id is required for Form2 submission',
-                success: false
-            });
-        }
-
-        pool = await getDbConnection();
-
-        const ids = range(FORM2_FIRST_ID, FORM2_LAST_ID);
-        const query = `
-            INSERT INTO [form2-Boggart] (
-                ${ids.map(i => `q_id_${i}`).join(', ')}, [Number_tested], prompt
-            ) VALUES (
-                ${ids.map(i => `@q${i}`).join(', ')}, @form1Id, @prompt
-            )
-        `;
-
-        const request = pool.request();
-        ids.forEach(i => {
-            // "how long has the pain been present" — INT column: digits only, at most 9
-            const value = i === FORM2_PAIN_DURATION_ID ? digitsOnly(answers[i], 9) : asText(answers[i] ?? null);
-            request.input(`q${i}`, fit('form2-Boggart', `q_id_${i}`, value));
-        });
-        request.input('form1Id', form1Id);
-        request.input('prompt', fit('form2-Boggart', 'prompt', prompt));
-
-        await request.query(query);
-        console.log('✅ Form2 - Saved successfully for form1Id:', form1Id);
-
-        res.status(200).json({
-            message: 'Form 2 answers saved successfully to Azure SQL!',
-            form1Id: form1Id,
-            prompt: prompt,
-            success: true
-        });
-
-    } catch (error) {
-        console.error('❌ Form2 Database Error:', error.message, '| number:', error.number, '| code:', error.code);
-        res.status(500).json({
-            errorCode: dbErrorCode(error),
-            message: 'Error saving Form 2 answers to Azure SQL',
-            error: error.message,
-            success: false
-        });
-    }
-});
-
-// Saves the personal details and demographics, and creates a user account for the participant.
-app.post('/submit-personal-info', async (req, res) => {
-    let pool;
-    try {
-        const { answers, form1Id } = req.body;
-        const username = answers['username'];
-        const password = answers['password'];
-        console.log('📩 Personal Info - Received for form1Id:', form1Id);
-
-        if (!form1Id) {
-            return res.status(400).json({
-                message: 'form1Id is required for Personal Info submission',
-                success: false
-            });
-        }
-
-        pool = await getDbConnection();
-        // A username/password is never cut (the participant could not log in
-        // with what they typed): refuse it clearly instead.
-        const userMax = columnLimit('users', 'username');
-        const passMax = columnLimit('users', 'password');
-        if ((userMax && String(username || '').length > userMax) || (passMax && String(password || '').length > passMax)) {
-            return res.status(400).json({ error: "TOO_LONG", usernameMax: userMax, passwordMax: passMax });
-        }
-
-        // Only the username has to be unique. (Passwords used to be checked
-        // too, which blocked common passwords and told the participant that
-        // someone else uses that password.)
-        const checkUser = await pool.request()
-            .input('username', username)
-            .query('SELECT username FROM users WHERE username = @username');
-
-        if (checkUser.recordset.length > 0) {
-            return res.status(400).json({ error: "USERNAME_TAKEN" });
-        }
-
-        await pool.request()
-            .input('username', username)
-            .input('password', password)
-            .input('role', 'user')
-            .input('form1Id', form1Id)
-            .query(`INSERT INTO users (username, password, role, form1Id) 
-                    VALUES (@username, @password, @role, @form1Id)`);
-
-        const query = `
-            INSERT INTO [form3-personal-info] (
-                name, date, age, sex, religion,
-                nationality, mother_tongue, socio_economic_status,
-                education, employment, relationship,
-                chronicPain, painDuration, painLocation,
-                medication, medicationType, psychological,
-                medicalFollowUp, existing_diagnosis, [Number_tested]
-            ) VALUES (
-                @name, @date, @age, @sex, @religion,
-                @nationality, @mother_tongue, @socio_economic_status,
-                @education, @employment, @relationship,
-                @chronicPain, @painDuration, @painLocation,
-                @medication, @medicationType, @psychological,
-                @medicalFollowUp, @existingDiagnosis, @form1Id
-            )
-        `;
-
-        const request = pool.request();
-        request.input('name', fit('form3-personal-info', 'name', answers[136] ?? null));
-        request.input('date', fit('form3-personal-info', 'date', answers[137] ?? null));
-        // whole number only (the field accepts digits only; this guards old clients)
-        request.input('age', digitsOnly(answers[138], 3));
-        request.input('sex', fit('form3-personal-info', 'sex', answers[139] ?? null));
-        request.input('religion', fit('form3-personal-info', 'religion', answers[140] ?? null));
-        request.input('nationality', fit('form3-personal-info', 'nationality', answers[141] ?? null));
-        request.input('mother_tongue', fit('form3-personal-info', 'mother_tongue', answers[142] ?? null));
-        request.input('socio_economic_status', fit('form3-personal-info', 'socio_economic_status', answers[143] ?? null));
-        request.input('education', fit('form3-personal-info', 'education', answers[144] ?? null));
-        request.input('employment', fit('form3-personal-info', 'employment', answers[145] ?? null));
-        request.input('relationship', fit('form3-personal-info', 'relationship', answers[146] ?? null));
-        request.input('chronicPain', fit('form3-personal-info', 'chronicPain', answers[147] ?? null));
-        request.input('painDuration', fit('form3-personal-info', 'painDuration', answers[148] ?? null));
-        request.input('painLocation', fit('form3-personal-info', 'painLocation', answers[149] ?? null));
-        request.input('medication', fit('form3-personal-info', 'medication', answers[150] ?? null));
-        request.input('medicationType', fit('form3-personal-info', 'medicationType', answers[151] ?? null));
-        request.input('psychological', fit('form3-personal-info', 'psychological', answers[152] ?? null));
-        request.input('medicalFollowUp', fit('form3-personal-info', 'medicalFollowUp', answers[153] ?? null));
-        request.input('existingDiagnosis', fit('form3-personal-info', 'existing_diagnosis', answers[154] ?? null));
-        request.input('form1Id', form1Id);
-
-        await request.query(query);
-
-        console.log('✅ Personal Info - Saved successfully for form1Id:', form1Id);
-
-        res.status(200).json({
-            message: 'Personal info saved successfully to Azure SQL!',
-            form1Id: form1Id,
-            success: true
-        });
-
-    } catch (error) {
-        console.error('❌ Personal Info Database Error:', error.message, '| number:', error.number, '| code:', error.code);
-        res.status(500).json({
-            errorCode: dbErrorCode(error),
-            message: 'Error saving personal info to Azure SQL',
-            error: error.message,
-            success: false
-        });
-    }
-});
-
-// Saves user reflections from the "Meet Your Pain" therapeutic stage.
-app.post('/submit-meet-your-pain', async (req, res) => {
-    let pool;
-    try {
-        const { answers, form1Id } = req.body;
-        console.log('📩 Meet Your Pain - Received answers:', answers);
-        console.log('📩 Meet Your Pain - Received form1Id:', form1Id);
-
-        if (!form1Id) {
-            return res.status(400).json({
-                message: 'form1Id is required for Meet Your Pain submission',
-                success: false
-            });
-        }
-
-        pool = await getDbConnection();
-        console.log('✅ Database connection successful');
-        const query = `
-            INSERT INTO [meetYourPain] (
-                 pain_connection, pain_representation, pain_description, threatening_figure, [Number_tested]
-            ) VALUES (@connect, @rep, @desc, @threatening, @form1Id)
-        `;
-
-        console.log('🔍 Query to execute:', query);
-        const request = pool.request();
-        request.input('connect', fit('meetYourPain', 'pain_connection', answers[155]));
-        request.input('rep', fit('meetYourPain', 'pain_representation', answers[156]));
-        request.input('desc', fit('meetYourPain', 'pain_description', answers[157]));
-        request.input('threatening', fit('meetYourPain', 'threatening_figure', answers[158]));
-        request.input('form1Id', form1Id);
-
-        console.log('🔍 Parameters:', {
-            connect: answers[155],
-            rep: answers[156],
-            desc: answers[157],
-            threatening: answers[158],
-            form1Id: form1Id
-        });
-
-        await request.query(query);
-
-        console.log('✅ Meet Your Pain - Saved successfully for form1Id:', form1Id);
-
-        res.status(200).json({
-            message: 'Meet Your Pain answers saved successfully to Azure SQL!',
-            form1Id: form1Id,
-            success: true
-        });
-
-    } catch (error) {
-        console.error('❌ Meet Your Pain Database Error:', error.message);
-        console.error('❌ Full error:', error);
-        console.error('❌ Error stack:', error.stack);
-        res.status(500).json({
-            message: 'Error saving Meet Your Pain answers to Azure SQL',
-            error: error.message,
-            success: false
-        });
-    }
-});
-
-// Saves the follow-up SAM questionnaire (Post-treatment) for improvement analysis.
-app.post('/submit-form3', async (req, res) => {
-    let pool;
-    try {
-        const { answers, form1Id } = req.body;
-        console.log('📩 Form3 - Received answers:', Object.keys(answers).length, 'answers');
-        console.log('📩 Form3 - Received form1Id:', form1Id);
-        if (!form1Id) {
-            return res.status(400).json({
-                message: 'form1Id is required for Form3 submission',
-                success: false
-            });
-        }
-        pool = await getDbConnection();
-        const ids = range(0, FORM3_LAST_ID);
-        const values = ids.map(i => asText(answers[i] ?? answers[i.toString()] ?? null));
-        values.push('After');
-        const query = `
-            INSERT INTO [form1-Questionnaire] (
-                ${ids.map(i => `q_id_${i}`).join(', ')}, [Before/After]
-            ) VALUES (
-                ${values.map((_, i) => `@param${i}`).join(', ')}
-            );
-            SELECT SCOPE_IDENTITY() as id;
-        `;
-
-        const request = pool.request();
-        values.forEach((value, index) => {
-            const column = index < ids.length ? `q_id_${ids[index]}` : 'Before/After';
-            request.input(`param${index}`, fit('form1-Questionnaire', column, value));
-        });
-
-        const result = await request.query(query);
-        const newRecordId = result.recordset[0].id;
-
-        await pool.request()
-            .input('originalForm1Id', form1Id)
-            .input('newRecordId', newRecordId)
-            .query('UPDATE [form1-Questionnaire] SET [Number_tested] = @originalForm1Id WHERE id = @newRecordId');
-
-
-        console.log('✅ Form3 - Saved to same table with ID:', newRecordId, 'linked to form1Id:', form1Id);
-        // איפוס daily_question_index
-        const userData = await pool.request()
-            .input('form1Id', form1Id)
-            .query('SELECT username FROM users WHERE form1Id = @form1Id');
-
-        if (userData.recordset.length > 0) {
-            const username = userData.recordset[0].username;
-            await pool.request()
-                .input('username', sql.NVarChar, username)
-                .query(`
-            UPDATE UserCreatureHistory 
-            SET daily_question_index = 0
-            WHERE username = @username
-            AND CAST(created_at AS DATE) = CAST(GETDATE() AS DATE)
-        `);
-            console.log('✅ Reset daily_question_index for:', username);
-        }
-
-        res.status(200).json({
-            message: 'Form3 answers saved successfully to Azure SQL!',
-            form1Id: form1Id,
-            newRecordId: newRecordId,
-            success: true
-        });
-
-    } catch (error) {
-        console.error('❌ Form3 Database Error:', error.message, '| number:', error.number, '| code:', error.code);
-        res.status(500).json({
-            errorCode: dbErrorCode(error),
-            message: 'Error saving Form3 answers to Azure SQL',
-            error: error.message,
-            success: false
-        });
-    }
+// Accounts, page-by-page saving, login and password reset: see accounts.js
+require('./accounts')(app, {
+    sql, getDbConnection, fit, columnLimit, digitsOnly, normalizePhone, asText, range,
+    dbErrorCode, generatePainDescription,
+    FORM1_LAST_ID, FORM3_LAST_ID, FORM2_FIRST_ID, FORM2_LAST_ID, FORM2_PAIN_DURATION_ID,
 });
 
 /* Image Generation & Midjourney Endpoints */
@@ -865,6 +493,26 @@ app.post('/api/create-image', async (req, res) => {
                 message: 'Prompt is required',
                 success: false
             });
+        }
+
+        // One image per participant: going Back and finishing the boggart
+        // questionnaire again must not pay for a second image.
+        if (form1Id !== 'demo') {
+            for (const [id, r] of imageRequests.entries()) {
+                if (String(r.form1Id) === String(form1Id) && r.status !== 'failed') {
+                    return res.status(200).json({ requestId: id, alreadyRequested: true, success: true });
+                }
+            }
+            try {
+                const pool = await getDbConnection();
+                const existing = await pool.request().input('form1Id', sql.Int, parseInt(form1Id, 10))
+                    .query('SELECT TOP 1 image_url FROM [form2-Boggart] WHERE Number_tested = @form1Id AND image_url IS NOT NULL');
+                if (existing.recordset.length > 0) {
+                    return res.status(200).json({ alreadyCreated: true, success: true });
+                }
+            } catch (e) {
+                console.warn('⚠️ Could not check for an existing image:', e.message);
+            }
         }
 
         const requestId = uuidv4();
@@ -1582,9 +1230,8 @@ app.get('/', (req, res) => {
         status: 'healthy',
         timestamp: new Date().toISOString(),
         endpoints: [
-            'POST /submit-form1',
-            'POST /submit-form2',
-            'POST /submit-personal-info',
+            'POST /register', 'POST /login', 'GET /progress', 'POST /progress/:form',
+            'POST /forgot-password', 'POST /reset-password',
             'POST /api/create-image',
             'GET /api/check-status/:requestId',
             'GET /api/test-db',
@@ -1597,55 +1244,6 @@ process.on('SIGINT', async () => {
     console.log('🔌 Closing Azure SQL connections...');
     if (globalPool) await globalPool.close();
     process.exit(0);
-});
-
-// Validates user credentials and returns session/role info.
-app.post('/login', async (req, res) => {
-    let pool;
-    try {
-        const { username, password } = req.body;
-
-        if (!username || !password) {
-            return res.status(400).json({
-                message: 'Username and password are required',
-                success: false
-            });
-        }
-        pool = await getDbConnection();
-        const result = await pool.request()
-            .input('username', sql.NVarChar, username)
-            .input('password', sql.NVarChar, password)
-            .query(`
-                SELECT id, username, role, form1Id 
-                FROM [users] 
-                WHERE username = @username AND password = @password
-            `);
-
-        if (result.recordset.length === 0) {
-            return res.status(401).json({
-                message: 'שם משתמש או סיסמה שגויים',
-                success: false
-            });
-        }
-
-        const user = result.recordset[0];
-        res.status(200).json({
-            success: true,
-            user: {
-                id: user.id,
-                username: user.username,
-                role: user.role,
-                form1Id: user.form1Id
-            }
-        });
-
-    } catch (error) {
-        console.error('❌ Login error:', error.message);
-        res.status(500).json({
-            message: 'שגיאה בהתחברות',
-            success: false
-        });
-    }
 });
 
 // Generates a prompt for testing purposes without DB or AI overhead.

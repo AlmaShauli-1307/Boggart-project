@@ -8,8 +8,8 @@ import './QuestionnairePage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
-import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
-import { postWithRetry } from '../generalComponents/submitForm';
+import SubmitStatus, { SendingLabel, LoadingSaved } from '../generalComponents/SubmitStatus';
+import { fetchProgress, getUser, useProgressSaver } from '../generalComponents/session';
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
@@ -45,6 +45,9 @@ const QuestionnairePageAfter = () => {
     const [mostPainfulPart, setMostPainfulPart] = useState(null);
 
     const API_BASE_URL = process.env.REACT_APP_API_URL;
+    // saved on the server after every page; continues from there
+    const saveProgress = useProgressSaver('after');
+    const [restored, setRestored] = useState(false);
 
     // Phones: at most 3 questions per screen (UX 3.3)
     const screens = useQuestionScreens({
@@ -57,7 +60,7 @@ const QuestionnairePageAfter = () => {
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 
     useEffect(() => {
-        const id = location.state?.form1Id || null;
+        const id = location.state?.form1Id || getUser()?.form1Id || null;
         if (!id) {
             alert('Error: Missing connection to previous forms. Please restart.');
             navigate('/home-login');
@@ -160,6 +163,33 @@ const QuestionnairePageAfter = () => {
     };
 
 
+    // continue an unfinished 'after' questionnaire
+    useEffect(() => {
+        if (restored || questions.length === 0) return;
+        let cancelled = false;
+        fetchProgress().then(progress => {
+            // (from the questions themselves: lastPage may not be updated yet)
+            const lastPage = Math.max(...questions.map(q => Number(q.Page)).filter(Number.isFinite));
+            if (cancelled) return;
+            const saved = progress?.after;
+            if (saved && Object.keys(saved.answers).length > 0) {
+                setResponses(saved.answers);
+                const map = saved.answers[BODY_MAP_QUESTION_ID];
+                if (map && typeof map === 'object') {
+                    setSelectedBodyParts(map.painAreas || []);
+                    setMostPainfulPart(map.mostPainful ?? null);
+                }
+                const page = Math.min(saved.page, lastPage);
+                setCurrentPage(page);
+                updatePageData(questions, page);
+                screens.goToScreen(saved.sub);
+            }
+            setRestored(true);
+        });
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [questions, restored]);
+
     useEffect(() => {
         if (selectedBodyParts.length > 0 || mostPainfulPart) {
             setResponses(prev => ({
@@ -177,6 +207,10 @@ const QuestionnairePageAfter = () => {
     };
 
     const handlePrevious = () => {
+        const target = screens.subPage > 0
+            ? { page: currentPage, sub: screens.subPage - 1 }
+            : { page: Math.max(1, currentPage - 1), sub: currentPage > 1 ? screens.screensInPage(currentPage - 1) - 1 : 0 };
+        saveProgress({ answers: responses, ...target });
         if (screens.subPage > 0) {
             screens.prevSubPage();
             return;
@@ -192,6 +226,10 @@ const QuestionnairePageAfter = () => {
     };
 
     const handleNext = () => {
+        saveProgress({
+            answers: responses,
+            ...(screens.isLastScreenOfPage ? { page: currentPage + 1, sub: 0 } : { page: currentPage, sub: screens.subPage + 1 }),
+        });
         if (!screens.isLastScreenOfPage) {
             screens.nextSubPage();
             return;
@@ -216,13 +254,14 @@ const QuestionnairePageAfter = () => {
         setSubmitError(null);
         try {
             // retries automatically; on failure the answers stay on this page
-            const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form3`, { answers: responses, form1Id: parseInt(form1Id) });
+            const { ok, data } = await saveProgress({ answers: responses, page: currentPage, sub: screens.subPage, done: true });
             if (ok) {
                 navigate('/home-login');
                 return;
             }
             console.error('❌ Form 3 — server did not save:', data);
-            setSubmitError({ code: data.errorCode || 'NOT_SAVED' });
+            if (data.error === 'NOT_LOGGED_IN' || data.error === 'SESSION_EXPIRED') { navigate('/login'); return; }
+            setSubmitError({ code: data.errorCode || data.error || 'NOT_SAVED' });
         } catch (error) {
             console.error('❌ Error submitting Form 3:', error);
             setSubmitError({ code: error.code });
@@ -296,6 +335,16 @@ const QuestionnairePageAfter = () => {
             {element}
         </QuestionShell>
     );
+
+    if (!restored) {
+        return (
+            <div className="form-page" lang={language}>
+                <LanguageToggle />
+                <header className="form-header"><img src={logo} alt="Boggart" className="logo-image" /></header>
+                <div className="form-container"><main className="form-content"><LoadingSaved /></main></div>
+            </div>
+        );
+    }
 
     return (
         <div className="form-page" lang={language}>

@@ -5,6 +5,7 @@ import LanguageToggle from '../LanguageButton';
 import './LandingPage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
+import { setUser } from '../generalComponents/session';
 
 const API_URL = process.env.REACT_APP_API_URL;
 
@@ -43,8 +44,10 @@ const LoginPage = () => {
             const data = await response.json();
 
             if (data.success) {
-                sessionStorage.setItem('user', JSON.stringify(data.user));
-                navigate('/home-login', {
+                setUser(data.user, data.token);
+                // a participant who stopped in the middle continues from there;
+                // finished participants go to the pain diary
+                navigate(data.next || '/home-login', {
                     state: { isAdmin: data.user.role === 'admin' }
                 });
             } else {
@@ -99,6 +102,12 @@ const LoginPage = () => {
                         />
                         <button
                             className="login-link-button"
+                            onClick={() => navigate('/forgot-password')}
+                        >
+                            {t('forgotPassword')}
+                        </button>
+                        <button
+                            className="login-link-button"
                             onClick={() => navigate('/')}
                         >
                             {t('backToLanding')}
@@ -110,4 +119,4 @@ const LoginPage = () => {
     );
 };
 
-export default LoginPage;
+export default LoginPage;

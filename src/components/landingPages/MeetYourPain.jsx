@@ -9,6 +9,7 @@ import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import LoadingPage from './LoadingPage';
 import TTAPIService from '../../services/TTAPIService';
+import { getUser } from '../generalComponents/session';
 
 const MeetYourPain = () => {
     const [isLoading, setIsLoading] = useState(true);
@@ -33,7 +34,8 @@ const MeetYourPain = () => {
     const detailedAnswers = location.state?.detailedAnswers || {};
     const allAnswers = location.state?.allAnswers || { ...detailedAnswers, ...answers };
     const prompt = location.state?.prompt || '';
-    const form1Id = location.state?.form1Id || null;
+    // from the previous page, or (continuing after login) from the login
+    const form1Id = location.state?.form1Id || (location.state?.isDemo ? null : getUser()?.form1Id) || null;
     const isDemo = location.state?.isDemo || false;
 
     console.log("🔍 MeetYourPain Debug:");

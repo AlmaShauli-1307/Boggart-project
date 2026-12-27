@@ -2,7 +2,6 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LanguageProvider } from './LanguageContext';
 import LandingPage from './landingPages/LandingPage';
-import QuestionnairePage from './expiramentMesurmentForm/QuestionnairePage';
 import CompletionPage from './landingPages/CompletionPage';
 import LandingPageBoggart from "./landingPages/LandingPageBoggart";
 import DetailedQuestionnaire from "./boggartForm/DetailedQuestionnaire";
@@ -15,6 +14,8 @@ import IntroductionPage from "./landingPages/IntroductionPage";
 import BeforeYouStartPage from "./landingPages/BeforeYouStartPage";
 import PartTransitionPage from "./landingPages/PartTransitionPage";
 import LoginPage from "./landingPages/LoginPage";
+import CreateAccountPage from "./landingPages/CreateAccountPage";
+import ForgotPasswordPage from "./landingPages/ForgotPasswordPage";
 import HomeLoginPage from "./landingPages/HomePageLogin";
 import MyCreature from "./loginPages/MyCreature";
 import ChangeBackground from "./loginPages/ChangeBackground";
@@ -28,6 +29,8 @@ function AppRoutes() {
                 <Routes>
                     <Route path="/" element={<LandingPage />} />
                     <Route path="/login" element={<LoginPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/create-account" element={<CreateAccountPage />} />
                     <Route path="/home-login" element={<HomeLoginPage />} />
                     <Route path="/my-creature" element={<MyCreature />} />
                     <Route path="/change-background" element={<ChangeBackground />} />
@@ -37,7 +40,8 @@ function AppRoutes() {
                     <Route path="/introduction" element={<IntroductionPage />} />
                     <Route path="/next-part" element={<PartTransitionPage />} />
                     <Route path="/questionnaire-before" element={<QuestionnairePageBefore />} />
-                    <Route path="/form1" element={<QuestionnairePage csvName="form1" />} />
+                    {/* old address of part 1 */}
+                    <Route path="/form1" element={<Navigate to="/questionnaire-before" replace />} />
                     <Route path="/form2" element={<DetailedQuestionnaire />} />
                     <Route path="/landing-boggart" element={<LandingPageBoggart />} />
                     <Route path="/questionnaire-boggart" element={<DetailedQuestionnaire />} />

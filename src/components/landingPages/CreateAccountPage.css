@@ -1,0 +1,48 @@
+/* Create account (after the consent form) and Forgot password pages.
+   Built on the consent page styles (IntroductionPage.css). */
+
+.create-account-page .intro-title {
+    margin-bottom: 12px;
+}
+
+.create-account-text {
+    font-size: 16px;
+    line-height: 1.6;
+    margin: 0 0 8px;
+}
+
+.create-account-page input[dir="ltr"] {
+    text-align: left;
+}
+
+.create-account-hint {
+    font-size: 14px;
+    color: #4a4a4a;
+    margin: 0 0 12px;
+    line-height: 1.5;
+}
+
+.create-account-error {
+    color: #b42318;
+    font-size: 15px;
+    margin: 0 0 12px;
+}
+
+.create-account-success {
+    color: #295A4B;
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 12px;
+}
+
+.create-account-link {
+    background: none;
+    border: none;
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+    font-size: 15px;
+    padding: 8px 0;
+    display: block;
+    margin: 4px auto 0;
+}

@@ -39,3 +39,14 @@ export const SendingLabel = ({ text }) => (
 );
 
 export default SubmitStatus;
+
+// While the saved answers are loaded from the server (continuing / going back)
+export const LoadingSaved = () => {
+    const { t } = useLanguage();
+    return (
+        <div className="submit-status sending" role="status" aria-live="polite">
+            <span className="sending-dots" aria-hidden="true"><i /><i /><i /></span>
+            <span>{t('loadingAnswers')}</span>
+        </div>
+    );
+};

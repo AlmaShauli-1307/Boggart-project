@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../LanguageContext';
 import LanguageToggle from '../LanguageButton';
 import './IntroductionPage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
+import { fetchProgress, isLoggedIn } from '../generalComponents/session';
 
 const IntroductionPage = () => {
     const navigate = useNavigate();
@@ -17,6 +18,11 @@ const IntroductionPage = () => {
         consent: false
     });
     const [isValid, setIsValid] = useState(false);
+
+    // already registered in this tab (e.g. pressed Back from part 1): continue
+    useEffect(() => {
+        if (isLoggedIn()) fetchProgress().then(p => p && navigate(p.next, { replace: true }));
+    }, [navigate]);
 
     const handleInputChange = (field, value) => {
         const updatedData = {
@@ -35,7 +41,8 @@ const IntroductionPage = () => {
 
     const handleContinue = () => {
         if (isValid) {
-            navigate('/questionnaire-before', {
+            // next: choose username, password and e-mail (the account is created there)
+            navigate('/create-account', {
                 state: {
                     introData: formData
                 }
@@ -162,4 +169,4 @@ const IntroductionPage = () => {
     );
 };
 
-export default IntroductionPage;
+export default IntroductionPage;
