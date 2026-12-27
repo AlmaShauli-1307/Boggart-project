@@ -30,12 +30,13 @@ const Question = ({
     );
 
     // An extra non-numeric choice at the end of a numeric scale (Q70's
-    // "not relevant", value 'NA') gets its own full-width row and is not part
-    // of the scale's end labels.
+    // "not relevant", value 'NA') looks like the other buttons and sits right
+    // after them, but is not part of the scale's end labels.
     const isExtra = (o) => o.value === 'NA';
     const scaleOptions = normalized.filter(o => !isExtra(o));
 
-    const count = scaleOptions.length;
+    const count = normalized.length;
+    const scaleCount = scaleOptions.length;
     // On a 320–390px phone more than 6 buttons can't keep a 44px touch target,
     // so longer scales are split into two balanced rows (0–5 / 6–10).
     const isWide = count > 6;
@@ -49,7 +50,7 @@ const Question = ({
 
     const hasLabels = Boolean(leftLabel || rightLabel);
     const first = scaleOptions[0];
-    const last = scaleOptions[count - 1];
+    const last = scaleOptions[scaleCount - 1];
 
     return (
         <div className="question-item">
@@ -61,7 +62,7 @@ const Question = ({
                 style={{ '--scale-count': count, '--scale-mobile-columns': mobileColumns }}
             >
                 {hasLabels && (
-                    <div className={`scale-edge-labels ${mobileOnlyLabels ? 'mobile-only' : ''}`}>
+                    <div className={`scale-edge-labels ${mobileOnlyLabels ? 'mobile-only' : ''} ${count > scaleCount ? 'has-extra' : ''}`}>
                         <span className="scale-edge-label start">
                             {leftLabel && first && <>
                                 <span className="scale-edge-num">{first.label}</span>
