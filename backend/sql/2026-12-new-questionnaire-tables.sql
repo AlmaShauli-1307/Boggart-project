@@ -27,6 +27,8 @@ FROM sys.foreign_keys fk;
    RUN 1 — delete old data, rebuild the questionnaire tables
    (all or nothing: if any line fails, nothing changes)
    --------------------------------------------------------------------- */
+-- any error undoes everything (nothing is deleted if something fails)
+SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
 -- old data (test participants)
@@ -240,3 +242,21 @@ CREATE UNIQUE INDEX UX_meet_participant     ON [meetYourPain](Number_tested)    
 
 -- numbering of users starts again from 1 (the rebuilt tables start from 1 anyway)
 DBCC CHECKIDENT ('users', RESEED, 0);
+
+
+/* ---------------------------------------------------------------------
+   RUN 3 — read-only check after RUN 1 + RUN 2
+   Expected: form1-Questionnaire 90, form2-Boggart 30,
+             form3-personal-info 26, meetYourPain 7, password_resets 5,
+             users_email 1, password_max 255, rows 0
+   --------------------------------------------------------------------- */
+SELECT TABLE_NAME, COUNT(*) AS columns
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME IN ('form1-Questionnaire', 'form2-Boggart', 'form3-personal-info', 'meetYourPain', 'password_resets')
+GROUP BY TABLE_NAME;
+
+SELECT
+    (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'users' AND COLUMN_NAME = 'email') AS users_email,
+    (SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'users' AND COLUMN_NAME = 'password') AS password_max,
+    (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM [form1-Questionnaire]) AS rows;
+
