@@ -261,13 +261,18 @@ COMMIT;
    RUN 2 — only after RUN 1 succeeded
    --------------------------------------------------------------------- */
 -- each username and each e-mail can be registered once
-CREATE UNIQUE INDEX UX_users_username ON users(username);
-CREATE UNIQUE INDEX UX_users_email ON users(email) WHERE email IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_users_username')
+    CREATE UNIQUE INDEX UX_users_username ON users(username);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_users_email')
+    CREATE UNIQUE INDEX UX_users_email ON users(email) WHERE email IS NOT NULL;
 
 -- one row per participant in each part (protects against double rows)
-CREATE UNIQUE INDEX UX_form2_participant    ON [form2-Boggart](Number_tested)       WHERE Number_tested IS NOT NULL;
-CREATE UNIQUE INDEX UX_personal_participant ON [form3-personal-info](Number_tested) WHERE Number_tested IS NOT NULL;
-CREATE UNIQUE INDEX UX_meet_participant     ON [meetYourPain](Number_tested)        WHERE Number_tested IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_form2_participant')
+    CREATE UNIQUE INDEX UX_form2_participant    ON [form2-Boggart](Number_tested)       WHERE Number_tested IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_personal_participant')
+    CREATE UNIQUE INDEX UX_personal_participant ON [form3-personal-info](Number_tested) WHERE Number_tested IS NOT NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_meet_participant')
+    CREATE UNIQUE INDEX UX_meet_participant     ON [meetYourPain](Number_tested)        WHERE Number_tested IS NOT NULL;
 
 -- (all tables were rebuilt, so their numbering starts from 1)
 
