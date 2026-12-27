@@ -780,7 +780,7 @@ app.get('/api/get-daily-question-index/:username', async (req, res) => {
 
     const userResult = await pool.request()
         .input('username', sql.NVarChar, req.params.username)
-        .query('SELECT form1Id FROM users WHERE username = @username');
+        .query('SELECT Number_tested AS form1Id FROM users WHERE username = @username');
 
     const recentResult = await pool.request()
         .input('username', sql.NVarChar, req.params.username)
@@ -847,7 +847,7 @@ app.post('/api/update-avatar-weather', async (req, res) => {
             .query(`
                 SELECT b.image_url, b.selected_image_index 
                 FROM [form2-Boggart] b 
-                JOIN [users] u ON b.[Number_tested] = u.form1Id 
+                JOIN [users] u ON b.[Number_tested] = u.Number_tested 
                 WHERE u.username = @username
             `);
 
@@ -993,9 +993,9 @@ app.post('/api/update-avatar-weather', async (req, res) => {
                 ELSE
                 BEGIN
                     INSERT INTO UserCreatureHistory 
-                    (username, image_url, pain_level, sam_level, arousal_level, energy_level, 
+                    (Number_tested, username, image_url, pain_level, sam_level, arousal_level, energy_level, 
                      feeling_level, avatar_do, avatar_need, avatar_tells, daily_answer, is_complete, created_at) 
-                    VALUES (@username, @url, @pain, @sam, @arousal, @energy, 
+                    VALUES ((SELECT Number_tested FROM users WHERE username = @username), @username, @url, @pain, @sam, @arousal, @energy, 
                             @feeling, @do, @need, @tells, @dailyAnswer, @isComplete, GETDATE())
                 END
             `);
@@ -1168,7 +1168,7 @@ app.get('/api/get-creature/:username', async (req, res) => {
             .query(`
                 SELECT b.image_url, b.selected_image_index 
                 FROM [form2-Boggart] b
-                JOIN [users] u ON b.[Number_tested] = u.form1Id
+                JOIN [users] u ON b.[Number_tested] = u.Number_tested
                 WHERE u.username = @username
             `);
 

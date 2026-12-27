@@ -31,20 +31,23 @@ FROM sys.foreign_keys fk;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
--- old data (test participants)
-DELETE FROM UserCreatureHistory;
-DELETE FROM users;
-
+-- old data (test participants): every table is rebuilt below, so that in
+-- each one the participant number (Number_tested) is the 2nd column, right
+-- after id, and rows of the same participant are easy to match up.
+DROP TABLE IF EXISTS UserCreatureHistory;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS password_resets;
 -- old questionnaire tables (rebuilt below with the new question numbers
 -- and the columns for saving every page)
-DROP TABLE [form2-Boggart];
-DROP TABLE [form1-Questionnaire];
-DROP TABLE [form3-personal-info];
-DROP TABLE [meetYourPain];
+DROP TABLE IF EXISTS [form2-Boggart];
+DROP TABLE IF EXISTS [form1-Questionnaire];
+DROP TABLE IF EXISTS [form3-personal-info];
+DROP TABLE IF EXISTS [meetYourPain];
 
 -- before + after questionnaires (one row each; [Before/After] says which)
 CREATE TABLE [form1-Questionnaire] (
     id                       INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested            INT            NULL,  -- participant number (same in every table)
     participant_name         NVARCHAR(255)  NULL,
     participant_phone_number NVARCHAR(30)   NULL,
     participant_date         NVARCHAR(50)   NULL,
@@ -128,7 +131,6 @@ CREATE TABLE [form1-Questionnaire] (
     q_id_77  INT            NULL,
     q_id_78  INT            NULL,  -- after questionnaire only: how threatening is the figure now
     [Before/After]           NVARCHAR(10)   NULL,  -- 'Before' / 'After'
-    Number_tested            INT            NULL,  -- the participant's 'Before' id
     status                   NVARCHAR(20)   NULL,  -- in_progress / completed
     current_page             INT            NULL,  -- the page the participant reached
     answers_json             NVARCHAR(MAX)  NULL,  -- all answers as typed (to continue / go back)
@@ -139,6 +141,7 @@ CREATE TABLE [form1-Questionnaire] (
 -- boggart questionnaire + generated image
 CREATE TABLE [form2-Boggart] (
     id                       INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested            INT            NULL,  -- participant number (same in every table)
     q_id_79  NVARCHAR(MAX)  NULL,  -- where do you feel the pain (areas)
     q_id_80  INT            NULL,
     q_id_81  INT            NULL,
@@ -158,7 +161,6 @@ CREATE TABLE [form2-Boggart] (
     q_id_95  NVARCHAR(MAX)  NULL,  -- what worsens it
     q_id_96  NVARCHAR(MAX)  NULL,  -- what helps
     q_id_97  NVARCHAR(MAX)  NULL,  -- characters / symbols / images
-    Number_tested            INT            NULL,  -- the participant's 'Before' id
     prompt                   NVARCHAR(MAX)  NULL,
     image_url                NVARCHAR(MAX)  NULL,
     original_ttapi_url       NVARCHAR(MAX)  NULL,
@@ -173,6 +175,7 @@ CREATE TABLE [form2-Boggart] (
 -- personal details (part 3)
 CREATE TABLE [form3-personal-info] (
     id                    INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested         INT            NULL,  -- participant number (same in every table)
     name                  NVARCHAR(255)  NULL,
     date                  NVARCHAR(50)   NULL,  -- birth date
     age                   INT            NULL,
@@ -192,7 +195,6 @@ CREATE TABLE [form3-personal-info] (
     psychological         NVARCHAR(10)   NULL,
     medicalFollowUp       NVARCHAR(10)   NULL,
     existing_diagnosis    NVARCHAR(MAX)  NULL,
-    Number_tested         INT            NULL,
     status                NVARCHAR(20)   NULL,
     current_page          INT            NULL,
     answers_json          NVARCHAR(MAX)  NULL,
@@ -203,23 +205,49 @@ CREATE TABLE [form3-personal-info] (
 -- "meet your pain" (after choosing the figure)
 CREATE TABLE [meetYourPain] (
     id                  INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested       INT            NULL,  -- participant number (same in every table)
     pain_connection     INT            NULL,
     pain_representation INT            NULL,
     pain_description    NVARCHAR(MAX)  NULL,
     threatening_figure  INT            NULL,
-    Number_tested       INT            NULL,
     created_at          DATETIME2      NULL DEFAULT SYSUTCDATETIME()
 );
 
--- passwords are now stored encrypted (bcrypt, 60 characters)
-ALTER TABLE users ALTER COLUMN password NVARCHAR(255) NOT NULL;
+-- accounts (created right after the consent form)
+CREATE TABLE users (
+    id            INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested INT            NULL,  -- participant number (same in every table); was form1Id
+    username      NVARCHAR(50)   NOT NULL,
+    password      NVARCHAR(255)  NOT NULL,  -- encrypted (bcrypt)
+    role          NVARCHAR(10)   NULL DEFAULT 'user',
+    email         NVARCHAR(255)  NULL,      -- for "forgot password"
+    created_at    DATETIME       NULL DEFAULT GETDATE()
+);
 
--- e-mail for "forgot password"
-ALTER TABLE users ADD email NVARCHAR(255) NULL;
+-- pain diary (one row per day)
+CREATE TABLE UserCreatureHistory (
+    id                   INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested        INT            NULL,  -- participant number (same in every table)
+    username             NVARCHAR(255)  NULL,
+    image_url            NVARCHAR(MAX)  NULL,
+    pain_level           INT            NULL,
+    sam_level            INT            NULL,
+    arousal_level        INT            NULL,
+    energy_level         INT            NULL,
+    feeling_level        INT            NULL,
+    avatar_do            NVARCHAR(MAX)  NULL,
+    avatar_need          NVARCHAR(MAX)  NULL,
+    avatar_tells         NVARCHAR(MAX)  NULL,
+    daily_answer         NVARCHAR(MAX)  NULL,
+    created_at           DATETIME       NULL DEFAULT GETDATE(),
+    daily_question_index INT            NULL DEFAULT 0,
+    is_complete          BIT            NULL DEFAULT 0
+);
 
 -- one-time codes for "forgot password"
 CREATE TABLE password_resets (
     id         INT IDENTITY(1,1) PRIMARY KEY,
+    Number_tested INT          NULL,      -- participant number (same in every table)
     user_id    INT           NOT NULL,
     code_hash  NVARCHAR(100) NOT NULL,
     expires_at DATETIME2     NOT NULL,
@@ -232,7 +260,8 @@ COMMIT;
 /* ---------------------------------------------------------------------
    RUN 2 — only after RUN 1 succeeded
    --------------------------------------------------------------------- */
--- each e-mail can be registered once
+-- each username and each e-mail can be registered once
+CREATE UNIQUE INDEX UX_users_username ON users(username);
 CREATE UNIQUE INDEX UX_users_email ON users(email) WHERE email IS NOT NULL;
 
 -- one row per participant in each part (protects against double rows)
@@ -240,23 +269,23 @@ CREATE UNIQUE INDEX UX_form2_participant    ON [form2-Boggart](Number_tested)   
 CREATE UNIQUE INDEX UX_personal_participant ON [form3-personal-info](Number_tested) WHERE Number_tested IS NOT NULL;
 CREATE UNIQUE INDEX UX_meet_participant     ON [meetYourPain](Number_tested)        WHERE Number_tested IS NOT NULL;
 
--- numbering of users starts again from 1 (the rebuilt tables start from 1 anyway)
-DBCC CHECKIDENT ('users', RESEED, 0);
+-- (all tables were rebuilt, so their numbering starts from 1)
 
 
 /* ---------------------------------------------------------------------
    RUN 3 — read-only check after RUN 1 + RUN 2
-   Expected: form1-Questionnaire 90, form2-Boggart 30,
-             form3-personal-info 26, meetYourPain 7, password_resets 5,
-             users_email 1, password_max 255, rows 0
+   Expected columns: form1-Questionnaire 90, form2-Boggart 30,
+             form3-personal-info 26, meetYourPain 7, password_resets 6,
+             users 7, UserCreatureHistory 16
+   Expected second column (after id) everywhere: Number_tested
+   Expected rows: 0
    --------------------------------------------------------------------- */
-SELECT TABLE_NAME, COUNT(*) AS columns
+SELECT TABLE_NAME,
+       COUNT(*) AS columns,
+       MAX(CASE WHEN ORDINAL_POSITION = 2 THEN COLUMN_NAME END) AS second_column
 FROM INFORMATION_SCHEMA.COLUMNS
-WHERE TABLE_NAME IN ('form1-Questionnaire', 'form2-Boggart', 'form3-personal-info', 'meetYourPain', 'password_resets')
+WHERE TABLE_NAME IN ('form1-Questionnaire', 'form2-Boggart', 'form3-personal-info', 'meetYourPain',
+                     'password_resets', 'users', 'UserCreatureHistory')
 GROUP BY TABLE_NAME;
 
-SELECT
-    (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'users' AND COLUMN_NAME = 'email') AS users_email,
-    (SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'users' AND COLUMN_NAME = 'password') AS password_max,
-    (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM [form1-Questionnaire]) AS rows;
-
+SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM [form1-Questionnaire]) AS rows;

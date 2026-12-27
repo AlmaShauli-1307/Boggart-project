@@ -190,8 +190,8 @@ module.exports = function registerAccountRoutes(app, d) {
                     .input('password', sql.NVarChar, hash)
                     .input('email', sql.NVarChar, email)
                     .input('form1Id', sql.Int, form1Id)
-                    .query(`INSERT INTO users (username, password, role, form1Id, email)
-                            OUTPUT INSERTED.id VALUES (@username, @password, 'user', @form1Id, @email)`);
+                    .query(`INSERT INTO users (Number_tested, username, password, role, email)
+                            OUTPUT INSERTED.id VALUES (@form1Id, @username, @password, 'user', @email)`);
                 userId = u.recordset[0].id;
                 await tx.commit();
             } catch (e) {
@@ -220,7 +220,7 @@ module.exports = function registerAccountRoutes(app, d) {
 
             const pool = await getDbConnection();
             const r = await pool.request().input('username', sql.NVarChar, username)
-                .query('SELECT id, username, password, role, form1Id FROM users WHERE username = @username');
+                .query('SELECT id, username, password, role, Number_tested AS form1Id FROM users WHERE username = @username');
             const row = r.recordset[0];
 
             let ok = false;
@@ -453,8 +453,8 @@ module.exports = function registerAccountRoutes(app, d) {
             const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
             await pool.request().input('uid', sql.Int, user.id).input('hash', sql.NVarChar, codeHash(user.id, code)).query(`
                 DELETE FROM password_resets WHERE user_id = @uid;
-                INSERT INTO password_resets (user_id, code_hash, expires_at, attempts)
-                VALUES (@uid, @hash, DATEADD(MINUTE, ${RESET_CODE_MINUTES}, SYSUTCDATETIME()), 0);`);
+                INSERT INTO password_resets (Number_tested, user_id, code_hash, expires_at, attempts)
+                VALUES ((SELECT Number_tested FROM users WHERE id = @uid), @uid, @hash, DATEADD(MINUTE, ${RESET_CODE_MINUTES}, SYSUTCDATETIME()), 0);`);
 
             const he = {
                 subject: 'בוגארט – קוד לאיפוס סיסמה',
