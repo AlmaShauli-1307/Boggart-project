@@ -20,8 +20,11 @@ import EmotionScalePage from './EmotionScalePage';
 import BodyMapQuestionnaire from '../boggartForm/BodyMapQuestionnaire';
 import InputQuestion from '../generalComponents/InputQuestion';
 
-const YES_NO_QUESTION_ID = 101;
-const BODY_MAP_QUESTION_ID = 102;
+// Question numbers in First_Questionnaire.csv (BPI-SF part)
+const YES_NO_QUESTION_ID = 63;
+const BODY_MAP_QUESTION_ID = 64;
+// the boggart's mood comes from the pain rating 0–10 (VAS, question 0)
+const PAIN_INTENSITY_QUESTION_ID = 0;
 
 const QuestionnairePageBefore = () => {
     const navigate = useNavigate();
@@ -48,7 +51,8 @@ const QuestionnairePageBefore = () => {
         questions, currentPage, totalPages,
         keepTogether: (qs) => qs.some(q => q['Page Title'] === 'SAM'),
         // from question 103 on, only 2 questions per phone screen
-        perScreen: (qs) => (qs.some(q => Number(q.question_ID) >= 103) ? 2 : 3),
+        // from the BPI pain ratings (question 65) on: 2 questions per screen
+        perScreen: (qs) => (qs.some(q => Number(q.question_ID) >= 65) ? 2 : 3),
     });
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 
@@ -226,7 +230,7 @@ const QuestionnairePageBefore = () => {
             const { ok, data } = await postWithRetry(`${API_BASE_URL}/submit-form1`, { answers: responses, introData });
             if (ok && data.form1Id) {
                 // short 'part 1 done → part 2' screen, then the boggart questionnaire
-                navigate('/next-part', { state: { part: 2, next: `/form2?form1Id=${data.form1Id}&intensity=${responses[24]}` } });
+                navigate('/next-part', { state: { part: 2, next: `/form2?form1Id=${data.form1Id}&intensity=${responses[PAIN_INTENSITY_QUESTION_ID]}` } });
                 return;
             }
             console.error('❌ Form 1 — server did not save:', data);
@@ -262,8 +266,10 @@ const QuestionnairePageBefore = () => {
                 if (isPercent) {
                     const min = parseInt(minStr);
                     const max = parseInt(maxStr);
-                    // BPI item 8: saved as a number (0–100); the '%' is only in the label
+                    // BPI relief (Q70): saved as a number (0–100); the '%' is only in the label.
+                    // Plus "not relevant" (no treatment / medication), saved as 'NA'.
                     for (let i = min; i <= max; i += 10) options.push({ value: i, label: `${i}%` });
+                    options.push({ value: 'NA', label: t('notRelevant') });
                 } else {
                     for (let i = q.scale_min; i <= q.scale_max; i++) options.push(i);
                 }

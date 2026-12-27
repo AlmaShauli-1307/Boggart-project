@@ -81,17 +81,30 @@ async function waitForReplicate(prediction) {
 }
 
 // The prompt engineering engine – converts form answers into a descriptive AI prompt.
+// ---- Question numbers (must match the CSV files in /public) -----------------
+// First_Questionnaire.csv  (before): 0..77
+// Third_Questionnaire.csv  (after):  0..78  (78 = "how threatening is the figure now")
+// Second_Questionnaire.csv (boggart): 79..97
+const FORM1_LAST_ID = 77;
+const FORM3_LAST_ID = 78;
+const FORM2_FIRST_ID = 79;
+const FORM2_LAST_ID = 97;
+const FORM2_PAIN_DURATION_ID = 82; // months, INT column
+// Lists (body map, multi choice) are saved as "a, b, c" and objects (body map
+// with most-painful area, colour wheel) as JSON text — see asText().
+
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const asText = (v) => (Array.isArray(v) ? v.join(', ') : (v !== null && typeof v === 'object' ? JSON.stringify(v) : v));
+
 function generatePainDescription(answers, intensityFromForm1) {
     try {
         console.log("🐍 Server - Generating prompt using Python logic");
         console.log("🔧 Server - intensityFromForm1 received:", intensityFromForm1);
         console.log("🔧 Server - All received answers:", answers);
 
-        // Question IDs of the current Second_Questionnaire.csv (they used to be
-        // 63–77; the questionnaire was renumbered to 117–135, so the prompt was
-        // reading empty answers).
-        const Q = { location: 117, size: 124, depth: 125, color: 126, shape: 127, border: 128,
-            textureTouch: 129, textureStroke: 130, textureHold: 131 };
+        // Question IDs of the current Second_Questionnaire.csv
+        const Q = { location: 79, size: 86, depth: 87, color: 88, shape: 89, border: 90,
+            textureTouch: 91, textureStroke: 92, textureHold: 93 };
         // Scale ranges of the size / depth questions in the CSV — update if the CSV changes.
         const SIZE_MAX = 10;
         const DEPTH_MAX = 10;
@@ -108,7 +121,7 @@ function generatePainDescription(answers, intensityFromForm1) {
         const depth = answers[Q.depth];
         const colorAnswer = answers[Q.color];
         let color = colorAnswer?.name || colorAnswer || "red";
-        // Questions 127–131 are answered on a 1–10 scale (saved as-is in the DB).
+        // Questions 89–93 are answered on a 1–10 scale (saved as-is in the DB).
         // The image rules below were written for 1–5, so the answer is mapped
         // to 1–5 only here: 1–2→1, 3–4→2, 5–6→3, 7–8→4, 9–10→5.
         const DESCRIPTION_SCALE_MAX = 10;
@@ -472,37 +485,16 @@ app.post('/submit-form1', async (req, res) => {
 
         pool = await getDbConnection();
 
-        if (answers[102] && typeof answers[102] === 'object') {
-            answers[102] = JSON.stringify(answers[102]);
-        }
-        const values = [];
-        for (let i = 0; i <= 116; i++) {
-            const value = answers[i] ?? answers[i.toString()] ?? null;
-            values.push(value);
-        }
+        const ids = range(0, FORM1_LAST_ID);
+        const values = ids.map(i => asText(answers[i] ?? answers[i.toString()] ?? null));
 
         const query = `
             INSERT INTO [form1-Questionnaire] (
                 participant_name, participant_phone_number, participant_date,
-                q_id_0, q_id_1, q_id_2, q_id_3, q_id_4, q_id_5, q_id_6, q_id_7, q_id_8, 
-                q_id_9, q_id_10, q_id_11, q_id_12, q_id_13, q_id_14, q_id_15, 
-                q_id_16, q_id_17, q_id_18, q_id_19, q_id_20, q_id_21, q_id_22, 
-                q_id_23, q_id_24, q_id_25, q_id_26, q_id_27, q_id_28, q_id_29, 
-                q_id_30, q_id_31, q_id_32, q_id_33, q_id_34, q_id_35, q_id_36,
-                q_id_37, q_id_38, q_id_39, q_id_40, q_id_41, q_id_42, q_id_43, 
-                q_id_44, q_id_45, q_id_46, q_id_47, q_id_48, q_id_49, q_id_50, 
-                q_id_51, q_id_52, q_id_53, q_id_54, q_id_55, q_id_56, q_id_57, 
-                q_id_58, q_id_59, q_id_60, q_id_61, q_id_62, q_id_63, q_id_64, q_id_65,
-                q_id_66, q_id_67, q_id_68, q_id_69, q_id_70, q_id_71, q_id_72, q_id_73,
-                q_id_74, q_id_75, q_id_76, q_id_77, q_id_78, q_id_79, q_id_80, q_id_81,
-                q_id_82, q_id_83, q_id_84, q_id_85, q_id_86, q_id_87, q_id_88, q_id_89,
-                q_id_90, q_id_91, q_id_92, q_id_93, q_id_94, q_id_95, q_id_96, q_id_97,
-                q_id_98, q_id_99, q_id_100, q_id_101, q_id_102, q_id_103, q_id_104,
-                q_id_105, q_id_106, q_id_107, q_id_108, q_id_109, q_id_110, q_id_111,
-                q_id_112, q_id_113, q_id_114, q_id_115, q_id_116, [Before/After]
+                ${ids.map(i => `q_id_${i}`).join(', ')}, [Before/After]
             ) VALUES (
                 @participantName, @participantPhoneNumber, @participantDate,
-                ${values.map((_, i) => `@param${i}`).join(', ')}, @beforeAfter
+                ${ids.map((_, i) => `@param${i}`).join(', ')}, @beforeAfter
             );
             SELECT SCOPE_IDENTITY() as id;
         `;
@@ -516,7 +508,7 @@ app.post('/submit-form1', async (req, res) => {
         request.input('participantDate', fit('form1-Questionnaire', 'participant_date', introData?.date || null));
 
         values.forEach((value, index) => {
-            request.input(`param${index}`, fit('form1-Questionnaire', `q_id_${index}`, value));
+            request.input(`param${index}`, fit('form1-Questionnaire', `q_id_${ids[index]}`, value));
         });
 
         request.input('beforeAfter', 'Before');
@@ -577,39 +569,21 @@ app.post('/submit-form2', async (req, res) => {
 
         pool = await getDbConnection();
 
+        const ids = range(FORM2_FIRST_ID, FORM2_LAST_ID);
         const query = `
             INSERT INTO [form2-Boggart] (
-                q_id_117, q_id_118, q_id_119, q_id_120, q_id_121, q_id_122, 
-                q_id_123, q_id_124, q_id_125, q_id_126, q_id_127, 
-                q_id_128, q_id_129, q_id_130, q_id_131, q_id_132, 
-                q_id_133, q_id_134, q_id_135, [Number_tested], prompt
+                ${ids.map(i => `q_id_${i}`).join(', ')}, [Number_tested], prompt
             ) VALUES (
-                @q117, @q118, @q119, @q120, @q121, @q122, @q123, @q124, @q125, @q126, @q127,
-                @q128, @q129, @q130, @q131, @q132, @q133, @q134, @q135, @form1Id, @prompt
+                ${ids.map(i => `@q${i}`).join(', ')}, @form1Id, @prompt
             )
         `;
 
         const request = pool.request();
-        request.input('q117', fit('form2-Boggart', 'q_id_117', Array.isArray(answers[117]) ? answers[117].join(', ') : answers[117]));
-        request.input('q118', fit('form2-Boggart', 'q_id_118', answers[118]));
-        request.input('q119', fit('form2-Boggart', 'q_id_119', answers[119]));
-        // "how long has the pain been present" — INT column: digits only, at most 9
-        request.input('q120', digitsOnly(answers[120], 9));
-        request.input('q121', fit('form2-Boggart', 'q_id_121', answers[121]));
-        request.input('q122', fit('form2-Boggart', 'q_id_122', answers[122]));
-        request.input('q123', fit('form2-Boggart', 'q_id_123', answers[123]));
-        request.input('q124', fit('form2-Boggart', 'q_id_124', answers[124]));
-        request.input('q125', fit('form2-Boggart', 'q_id_125', answers[125]));
-        request.input('q126', fit('form2-Boggart', 'q_id_126', typeof answers[126] === 'object' ? JSON.stringify(answers[126]) : answers[126]));
-        request.input('q127', fit('form2-Boggart', 'q_id_127', answers[127]));
-        request.input('q128', fit('form2-Boggart', 'q_id_128', answers[128]));
-        request.input('q129', fit('form2-Boggart', 'q_id_129', answers[129]));
-        request.input('q130', fit('form2-Boggart', 'q_id_130', answers[130]));
-        request.input('q131', fit('form2-Boggart', 'q_id_131', answers[131]));
-        request.input('q132', fit('form2-Boggart', 'q_id_132', Array.isArray(answers[132]) ? answers[132].join(', ') : answers[132]));
-        request.input('q133', fit('form2-Boggart', 'q_id_133', answers[133]));
-        request.input('q134', fit('form2-Boggart', 'q_id_134', answers[134]));
-        request.input('q135', fit('form2-Boggart', 'q_id_135', answers[135]));
+        ids.forEach(i => {
+            // "how long has the pain been present" — INT column: digits only, at most 9
+            const value = i === FORM2_PAIN_DURATION_ID ? digitsOnly(answers[i], 9) : asText(answers[i] ?? null);
+            request.input(`q${i}`, fit('form2-Boggart', `q_id_${i}`, value));
+        });
         request.input('form1Id', form1Id);
         request.input('prompt', fit('form2-Boggart', 'prompt', prompt));
 
@@ -815,33 +789,12 @@ app.post('/submit-form3', async (req, res) => {
             });
         }
         pool = await getDbConnection();
-        if (answers[102] && typeof answers[102] === 'object') {
-            answers[102] = JSON.stringify(answers[102]);
-        }
-        const values = [];
-        for (let i = 0; i <= 116; i++) {
-            const value = answers[i] ?? answers[i.toString()] ?? null;
-            values.push(value);
-        }
+        const ids = range(0, FORM3_LAST_ID);
+        const values = ids.map(i => asText(answers[i] ?? answers[i.toString()] ?? null));
         values.push('After');
         const query = `
             INSERT INTO [form1-Questionnaire] (
-                q_id_0, q_id_1, q_id_2, q_id_3, q_id_4, q_id_5, q_id_6, q_id_7, q_id_8, 
-                q_id_9, q_id_10, q_id_11, q_id_12, q_id_13, q_id_14, q_id_15, 
-                q_id_16, q_id_17, q_id_18, q_id_19, q_id_20, q_id_21, q_id_22, 
-                q_id_23, q_id_24, q_id_25, q_id_26, q_id_27, q_id_28, q_id_29, 
-                q_id_30, q_id_31, q_id_32, q_id_33, q_id_34, q_id_35, q_id_36,
-                q_id_37, q_id_38, q_id_39, q_id_40, q_id_41, q_id_42, q_id_43, 
-                q_id_44, q_id_45, q_id_46, q_id_47, q_id_48, q_id_49, q_id_50, 
-                q_id_51, q_id_52, q_id_53, q_id_54, q_id_55, q_id_56, q_id_57, 
-                q_id_58, q_id_59, q_id_60, q_id_61, q_id_62, q_id_63, q_id_64, q_id_65,
-                q_id_66, q_id_67, q_id_68, q_id_69, q_id_70, q_id_71, q_id_72, q_id_73,
-                q_id_74, q_id_75, q_id_76, q_id_77, q_id_78, q_id_79, q_id_80, q_id_81,
-                q_id_82, q_id_83, q_id_84, q_id_85, q_id_86, q_id_87, q_id_88, q_id_89,
-                q_id_90, q_id_91, q_id_92, q_id_93, q_id_94, q_id_95, q_id_96, q_id_97,
-                q_id_98, q_id_99, q_id_100, q_id_101, q_id_102, q_id_103, q_id_104,
-                q_id_105, q_id_106, q_id_107, q_id_108, q_id_109, q_id_110, q_id_111,
-                q_id_112, q_id_113, q_id_114, q_id_115,  q_id_116, [Before/After]
+                ${ids.map(i => `q_id_${i}`).join(', ')}, [Before/After]
             ) VALUES (
                 ${values.map((_, i) => `@param${i}`).join(', ')}
             );
@@ -850,7 +803,7 @@ app.post('/submit-form3', async (req, res) => {
 
         const request = pool.request();
         values.forEach((value, index) => {
-            const column = index <= 116 ? `q_id_${index}` : 'Before/After';
+            const column = index < ids.length ? `q_id_${ids[index]}` : 'Before/After';
             request.input(`param${index}`, fit('form1-Questionnaire', column, value));
         });
 

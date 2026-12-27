@@ -14,7 +14,7 @@ const CheckboxQuestion = ({
     singleSelect = false,
 }) => {
     const [otherSelected, setOtherSelected] = useState(false)
-    const { language } = useLanguage();
+    const { language, t } = useLanguage();
 
 
     const handleCheckboxChange = (value) => {
@@ -78,10 +78,10 @@ const CheckboxQuestion = ({
                                 type="text"
                                 value={other}
                                 onChange={onOtherChange}
-                                placeholder="Other..."
+                                placeholder={`${t('other')}...`}
                                 maxLength={100}
                                 className="other-input"
-                                aria-label="Other input"
+                                aria-label={t('other')}
                             /></label>
                     </div>
                 )}

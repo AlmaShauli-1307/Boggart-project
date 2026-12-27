@@ -29,21 +29,27 @@ const Question = ({
             : { value: opt, label: opt }
     );
 
-    const count = normalized.length;
+    // An extra non-numeric choice at the end of a numeric scale (Q70's
+    // "not relevant", value 'NA') gets its own full-width row and is not part
+    // of the scale's end labels.
+    const isExtra = (o) => o.value === 'NA';
+    const scaleOptions = normalized.filter(o => !isExtra(o));
+
+    const count = scaleOptions.length;
     // On a 320–390px phone more than 6 buttons can't keep a 44px touch target,
     // so longer scales are split into two balanced rows (0–5 / 6–10).
     const isWide = count > 6;
     const mobileColumns = isWide ? Math.ceil(count / 2) : count;
     // Numeric scales always run low→high left-to-right (like the legend);
     // text options (Yes/No) follow the page direction.
-    const isNumeric = normalized.every(o => typeof o.value === 'number' || /^\d+%?$/.test(String(o.value)));
+    const isNumeric = scaleOptions.every(o => typeof o.value === 'number' || /^\d+%?$/.test(String(o.value)));
 
     // e.g. "100%" — slightly smaller text so it fits a 44px button on a 320px phone
     const hasLongLabels = normalized.some(o => String(o.label).length >= 4);
 
     const hasLabels = Boolean(leftLabel || rightLabel);
-    const first = normalized[0];
-    const last = normalized[count - 1];
+    const first = scaleOptions[0];
+    const last = scaleOptions[count - 1];
 
     return (
         <div className="question-item">
@@ -85,7 +91,7 @@ const Question = ({
                                     key={`${id}-${value}`}
                                     role="radio"
                                     aria-checked={selected}
-                                    className={`scale-option ${selected ? 'selected' : ''}`}
+                                    className={`scale-option ${selected ? 'selected' : ''} ${isExtra({ value }) ? 'scale-option-extra' : ''}`}
                                     onClick={() => onSelect(id, value)}
                                 >
                                     {label}

@@ -7,6 +7,7 @@ import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import ProgressIndicator from '../generalComponents/ProgressIndicator';
 import PartBand, { partClassName } from '../generalComponents/PartBand';
+
 import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
 import { postWithRetry } from '../generalComponents/submitForm';
 import QuestionShell from '../generalComponents/QuestionShell';
@@ -19,6 +20,9 @@ import InputQuestion from "../generalComponents/InputQuestion";
 import ColorWheelQuestion from "./ColorWheelQuestion";
 import CheckboxQuestion from "../generalComponents/CheckboxQuestion";
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+
+// "Where do you feel the pain?" in Second_Questionnaire.csv
+const BODY_MAP_QUESTION_ID = 79;
 
 const DetailedQuestionnairePage = () => {
     const navigate = useNavigate();
@@ -146,7 +150,7 @@ const DetailedQuestionnairePage = () => {
 
 
     useEffect(() => {
-        handleOptionSelect(117, selectedBodyParts);
+        handleOptionSelect(BODY_MAP_QUESTION_ID, selectedBodyParts);
     }, [selectedBodyParts]);
 
 
@@ -356,7 +360,7 @@ const DetailedQuestionnairePage = () => {
     // Questions on this page that still need an answer (UX 1.3: "Next" stays
     // clickable and points the user to these instead of being greyed out)
     const missingIds = getCurrentPageQuestions()
-        .filter(q => q.question_ID === 117
+        .filter(q => q.question_ID === BODY_MAP_QUESTION_ID
             ? selectedBodyParts.length === 0
             : !(isAnswered(responses[q.question_ID]) || isAnswered(others[q.question_ID])))
         .map(q => q.question_ID);

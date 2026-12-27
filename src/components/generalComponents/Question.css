@@ -275,3 +275,9 @@
         letter-spacing: -0.02em;
     }
 }
+
+/* "Not relevant" after a numeric scale (Q70): its own full-width row */
+.scale-option.scale-option-extra {
+    grid-column: 1 / -1;
+    width: 100%;
+}

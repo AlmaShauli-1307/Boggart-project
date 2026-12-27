@@ -20,8 +20,9 @@ import EmotionScalePage from './EmotionScalePage';
 import BodyMapQuestionnaire from '../boggartForm/BodyMapQuestionnaire';
 import InputQuestion from '../generalComponents/InputQuestion';
 
-const YES_NO_QUESTION_ID = 101;
-const BODY_MAP_QUESTION_ID = 102;
+// Question numbers in Third_Questionnaire.csv (BPI-SF part)
+const YES_NO_QUESTION_ID = 63;
+const BODY_MAP_QUESTION_ID = 64;
 const CREATURE_IMAGE_QUESTION_PAGE = 3;
 
 const QuestionnairePageAfter = () => {
@@ -50,7 +51,8 @@ const QuestionnairePageAfter = () => {
         questions, currentPage, totalPages,
         keepTogether: (qs) => qs.some(q => q['Page Title'] === 'SAM'),
         // from question 103 on, only 2 questions per phone screen
-        perScreen: (qs) => (qs.some(q => Number(q.question_ID) >= 103) ? 2 : 3),
+        // from the BPI pain ratings (question 65) on: 2 questions per screen
+        perScreen: (qs) => (qs.some(q => Number(q.question_ID) >= 65) ? 2 : 3),
     });
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 
@@ -249,8 +251,10 @@ const QuestionnairePageAfter = () => {
                 const maxStr = String(q.scale_max);
                 const isPercent = minStr.includes('%') || maxStr.includes('%');
                 if (isPercent) {
-                    // BPI item 8: saved as a number (0–100); the '%' is only in the label
+                    // BPI relief (Q70): saved as a number (0–100); the '%' is only in the label.
+                    // Plus "not relevant" (no treatment / medication), saved as 'NA'.
                     for (let i = parseInt(minStr); i <= parseInt(maxStr); i += 10) options.push({ value: i, label: `${i}%` });
+                    options.push({ value: 'NA', label: t('notRelevant') });
                 } else {
                     for (let i = q.scale_min; i <= q.scale_max; i++) options.push(i);
                 }
@@ -307,7 +311,7 @@ const QuestionnairePageAfter = () => {
                         </div>
                     )}
 
-                    {/* הצגת דמות מעל שאלה 116 בעמוד 3 */}
+                    {/* הצגת דמות מעל שאלה 78 (כמה הדמות מאיימת) בעמוד 3 */}
                     {currentPage === CREATURE_IMAGE_QUESTION_PAGE && screens.subPage === 0 && creatureImageUrl && (
                         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
                             <img
