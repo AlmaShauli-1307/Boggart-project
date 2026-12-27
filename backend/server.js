@@ -191,11 +191,48 @@ function digitsOnly(value, maxDigits) {
     return match ? Number(match[0].slice(0, maxDigits)) : null;
 }
 
+// ---- Text never too long for its column -------------------------------------
+// On first connection we read the maximum length of every text column from the
+// database itself (INFORMATION_SCHEMA), so a long answer is cut to fit instead
+// of making SQL reject the whole save. Columns without a limit (MAX) and
+// number columns are left alone. The forms already limit typing; this is the
+// safety net.
+let columnLimits = null; // { 'table.column': maxChars }
+
+async function loadColumnLimits(pool) {
+    try {
+        const result = await pool.request().query(`
+            SELECT TABLE_NAME, COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH AS maxLen
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE CHARACTER_MAXIMUM_LENGTH > 0`);
+        columnLimits = {};
+        for (const row of result.recordset) columnLimits[`${row.TABLE_NAME}.${row.COLUMN_NAME}`] = row.maxLen;
+        console.log('📏 Column limits loaded:', Object.keys(columnLimits).length);
+    } catch (e) {
+        console.error('⚠️ Could not read column limits:', e.message);
+        columnLimits = null; // try again on the next connection
+    }
+}
+
+function columnLimit(table, column) {
+    return (columnLimits && columnLimits[`${table}.${column}`]) || null;
+}
+
+function fit(table, column, value) {
+    if (typeof value !== 'string') return value;
+    const max = columnLimit(table, column);
+    if (max && value.length > max) {
+        console.warn(`✂️ ${table}.${column}: ${value.length} chars cut to ${max}`);
+        return value.slice(0, max);
+    }
+    return value;
+}
+
 function normalizePhone(phone) {
     if (phone === undefined || phone === null) return null;
     let digits = String(phone).replace(/\D/g, '');
     if (digits.startsWith('972')) digits = '0' + digits.slice(3);
-    return digits || null;
+    return digits.slice(0, 15) || null; // phone numbers have at most 15 digits
 }
 
 // Short code shown to the participant ("error code for the research team"),
@@ -263,6 +300,7 @@ async function getDbConnection() {
             }
         }
         console.log('✅ Connected to Azure SQL Server successfully!');
+        if (!columnLimits) await loadColumnLimits(globalPool);
         return globalPool;
 
     } catch (error) {
@@ -470,15 +508,15 @@ app.post('/submit-form1', async (req, res) => {
         `;
 
         const request = pool.request();
-        request.input('participantName', introData?.fullName || null);
+        request.input('participantName', fit('form1-Questionnaire', 'participant_name', introData?.fullName || null));
         // The phone is typed freely ("050-1234567", "+972 50…"). The column was
         // INT, so any dash/space/+ made the whole save fail. Keep digits only,
         // +972 → 0. (After the column becomes NVARCHAR the leading 0 is kept.)
         request.input('participantPhoneNumber', normalizePhone(introData?.phoneNumber));
-        request.input('participantDate', introData?.date || null);
+        request.input('participantDate', fit('form1-Questionnaire', 'participant_date', introData?.date || null));
 
         values.forEach((value, index) => {
-            request.input(`param${index}`, value);
+            request.input(`param${index}`, fit('form1-Questionnaire', `q_id_${index}`, value));
         });
 
         request.input('beforeAfter', 'Before');
@@ -552,28 +590,28 @@ app.post('/submit-form2', async (req, res) => {
         `;
 
         const request = pool.request();
-        request.input('q117', Array.isArray(answers[117]) ? answers[117].join(', ') : answers[117]);
-        request.input('q118', answers[118]);
-        request.input('q119', answers[119]);
+        request.input('q117', fit('form2-Boggart', 'q_id_117', Array.isArray(answers[117]) ? answers[117].join(', ') : answers[117]));
+        request.input('q118', fit('form2-Boggart', 'q_id_118', answers[118]));
+        request.input('q119', fit('form2-Boggart', 'q_id_119', answers[119]));
         // "how long has the pain been present" — INT column: digits only, at most 9
         request.input('q120', digitsOnly(answers[120], 9));
-        request.input('q121', answers[121]);
-        request.input('q122', answers[122]);
-        request.input('q123', answers[123]);
-        request.input('q124', answers[124]);
-        request.input('q125', answers[125]);
-        request.input('q126', typeof answers[126] === 'object' ? JSON.stringify(answers[126]) : answers[126]);
-        request.input('q127', answers[127]);
-        request.input('q128', answers[128]);
-        request.input('q129', answers[129]);
-        request.input('q130', answers[130]);
-        request.input('q131', answers[131]);
-        request.input('q132', Array.isArray(answers[132]) ? answers[132].join(', ') : answers[132]);
-        request.input('q133', answers[133]);
-        request.input('q134', answers[134]);
-        request.input('q135', answers[135]);
+        request.input('q121', fit('form2-Boggart', 'q_id_121', answers[121]));
+        request.input('q122', fit('form2-Boggart', 'q_id_122', answers[122]));
+        request.input('q123', fit('form2-Boggart', 'q_id_123', answers[123]));
+        request.input('q124', fit('form2-Boggart', 'q_id_124', answers[124]));
+        request.input('q125', fit('form2-Boggart', 'q_id_125', answers[125]));
+        request.input('q126', fit('form2-Boggart', 'q_id_126', typeof answers[126] === 'object' ? JSON.stringify(answers[126]) : answers[126]));
+        request.input('q127', fit('form2-Boggart', 'q_id_127', answers[127]));
+        request.input('q128', fit('form2-Boggart', 'q_id_128', answers[128]));
+        request.input('q129', fit('form2-Boggart', 'q_id_129', answers[129]));
+        request.input('q130', fit('form2-Boggart', 'q_id_130', answers[130]));
+        request.input('q131', fit('form2-Boggart', 'q_id_131', answers[131]));
+        request.input('q132', fit('form2-Boggart', 'q_id_132', Array.isArray(answers[132]) ? answers[132].join(', ') : answers[132]));
+        request.input('q133', fit('form2-Boggart', 'q_id_133', answers[133]));
+        request.input('q134', fit('form2-Boggart', 'q_id_134', answers[134]));
+        request.input('q135', fit('form2-Boggart', 'q_id_135', answers[135]));
         request.input('form1Id', form1Id);
-        request.input('prompt', prompt);
+        request.input('prompt', fit('form2-Boggart', 'prompt', prompt));
 
         await request.query(query);
         console.log('✅ Form2 - Saved successfully for form1Id:', form1Id);
@@ -613,6 +651,14 @@ app.post('/submit-personal-info', async (req, res) => {
         }
 
         pool = await getDbConnection();
+        // A username/password is never cut (the participant could not log in
+        // with what they typed): refuse it clearly instead.
+        const userMax = columnLimit('users', 'username');
+        const passMax = columnLimit('users', 'password');
+        if ((userMax && String(username || '').length > userMax) || (passMax && String(password || '').length > passMax)) {
+            return res.status(400).json({ error: "TOO_LONG", usernameMax: userMax, passwordMax: passMax });
+        }
+
         // Only the username has to be unique. (Passwords used to be checked
         // too, which blocked common passwords and told the participant that
         // someone else uses that password.)
@@ -651,26 +697,26 @@ app.post('/submit-personal-info', async (req, res) => {
         `;
 
         const request = pool.request();
-        request.input('name', answers[136] ?? null);
-        request.input('date', answers[137] ?? null);
+        request.input('name', fit('form3-personal-info', 'name', answers[136] ?? null));
+        request.input('date', fit('form3-personal-info', 'date', answers[137] ?? null));
         // whole number only (the field accepts digits only; this guards old clients)
         request.input('age', digitsOnly(answers[138], 3));
-        request.input('sex', answers[139] ?? null);
-        request.input('religion', answers[140] ?? null);
-        request.input('nationality', answers[141] ?? null);
-        request.input('mother_tongue', answers[142] ?? null);
-        request.input('socio_economic_status', answers[143] ?? null);
-        request.input('education', answers[144] ?? null);
-        request.input('employment', answers[145] ?? null);
-        request.input('relationship', answers[146] ?? null);
-        request.input('chronicPain', answers[147] ?? null);
-        request.input('painDuration', answers[148] ?? null);
-        request.input('painLocation', answers[149] ?? null);
-        request.input('medication', answers[150] ?? null);
-        request.input('medicationType', answers[151] ?? null);
-        request.input('psychological', answers[152] ?? null);
-        request.input('medicalFollowUp', answers[153] ?? null);
-        request.input('existingDiagnosis', answers[154] ?? null);
+        request.input('sex', fit('form3-personal-info', 'sex', answers[139] ?? null));
+        request.input('religion', fit('form3-personal-info', 'religion', answers[140] ?? null));
+        request.input('nationality', fit('form3-personal-info', 'nationality', answers[141] ?? null));
+        request.input('mother_tongue', fit('form3-personal-info', 'mother_tongue', answers[142] ?? null));
+        request.input('socio_economic_status', fit('form3-personal-info', 'socio_economic_status', answers[143] ?? null));
+        request.input('education', fit('form3-personal-info', 'education', answers[144] ?? null));
+        request.input('employment', fit('form3-personal-info', 'employment', answers[145] ?? null));
+        request.input('relationship', fit('form3-personal-info', 'relationship', answers[146] ?? null));
+        request.input('chronicPain', fit('form3-personal-info', 'chronicPain', answers[147] ?? null));
+        request.input('painDuration', fit('form3-personal-info', 'painDuration', answers[148] ?? null));
+        request.input('painLocation', fit('form3-personal-info', 'painLocation', answers[149] ?? null));
+        request.input('medication', fit('form3-personal-info', 'medication', answers[150] ?? null));
+        request.input('medicationType', fit('form3-personal-info', 'medicationType', answers[151] ?? null));
+        request.input('psychological', fit('form3-personal-info', 'psychological', answers[152] ?? null));
+        request.input('medicalFollowUp', fit('form3-personal-info', 'medicalFollowUp', answers[153] ?? null));
+        request.input('existingDiagnosis', fit('form3-personal-info', 'existing_diagnosis', answers[154] ?? null));
         request.input('form1Id', form1Id);
 
         await request.query(query);
@@ -719,10 +765,10 @@ app.post('/submit-meet-your-pain', async (req, res) => {
 
         console.log('🔍 Query to execute:', query);
         const request = pool.request();
-        request.input('connect', answers[155]);
-        request.input('rep', answers[156]);
-        request.input('desc', answers[157]);
-        request.input('threatening', answers[158]);
+        request.input('connect', fit('meetYourPain', 'pain_connection', answers[155]));
+        request.input('rep', fit('meetYourPain', 'pain_representation', answers[156]));
+        request.input('desc', fit('meetYourPain', 'pain_description', answers[157]));
+        request.input('threatening', fit('meetYourPain', 'threatening_figure', answers[158]));
         request.input('form1Id', form1Id);
 
         console.log('🔍 Parameters:', {
@@ -804,7 +850,8 @@ app.post('/submit-form3', async (req, res) => {
 
         const request = pool.request();
         values.forEach((value, index) => {
-            request.input(`param${index}`, value);
+            const column = index <= 116 ? `q_id_${index}` : 'Before/After';
+            request.input(`param${index}`, fit('form1-Questionnaire', column, value));
         });
 
         const result = await request.query(query);

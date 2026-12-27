@@ -182,6 +182,7 @@ const MeetYourPainRate = () => {
                                                     value={responses[question.question_ID] || ''}
                                                     onChange={(e) => handleTextChange(question.question_ID, e.target.value)}
                                                     placeholder={t('write')}
+                                                    maxLength={2000}
                                                     rows="5"
                                                     style={{ width: "400px" }}
                                                 />

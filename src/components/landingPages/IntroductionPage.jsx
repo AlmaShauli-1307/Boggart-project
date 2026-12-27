@@ -94,6 +94,7 @@ const IntroductionPage = () => {
                                 value={formData.fullName}
                                 onChange={(e) => handleInputChange('fullName', e.target.value)}
                                 placeholder={t('introNamePlaceholder')}
+                                maxLength={100}
                                 required
                             />
                         </div>
@@ -113,6 +114,7 @@ const IntroductionPage = () => {
                                 value={formData.phoneNumber}
                                 onChange={(e) => handleInputChange('phoneNumber', e.target.value.replace(/[^\d\s+-]/g, ''))}
                                 placeholder={t('introPhonePlaceholder')}
+                                maxLength={20}
                                 required
                             />
                         </div>
@@ -128,6 +130,7 @@ const IntroductionPage = () => {
                                 value={formData.date}
                                 onChange={(e) => handleInputChange('date', e.target.value)}
                                 placeholder="DD/MM/YYYY"
+                                maxLength={20}
                                 required
                             />
                         </div>

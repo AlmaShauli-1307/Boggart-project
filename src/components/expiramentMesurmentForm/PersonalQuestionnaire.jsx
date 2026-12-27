@@ -289,6 +289,10 @@ const PersonalQuestionnaire = () => {
             } else {
                 if (data.error === "USERNAME_TAKEN") {
                     setErrorMessage(language === 'he' ? "שם המשתמש כבר תפוס, בחר שם אחר" : "Username already taken. Please choose another.");
+                } else if (data.error === "TOO_LONG") {
+                    setErrorMessage(language === 'he'
+                        ? `שם המשתמש או הסיסמה ארוכים מדי (עד ${data.usernameMax || data.passwordMax} תווים). בחר/י קצרים יותר.`
+                        : `The username or password is too long (up to ${data.usernameMax || data.passwordMax} characters). Please choose shorter ones.`);
                 } else if (status < 500) {
                     setErrorMessage(data.message || "Error submitting data");
                 } else {
@@ -310,6 +314,7 @@ const PersonalQuestionnaire = () => {
                     <input
                         id={question.id}
                         type={question.questionType === "password" ? "password" : "text"}
+                        maxLength={question.id === 'username' || question.id === 'password' ? 50 : question.id === 136 ? 100 : 200}
                         className="input-personal-question-field"
                         value={responses[question.id] || ''}
                         onChange={(e) => handleOptionSelect(question.id, e.target.value)}

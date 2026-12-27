@@ -79,6 +79,7 @@ const CheckboxQuestion = ({
                                 value={other}
                                 onChange={onOtherChange}
                                 placeholder="Other..."
+                                maxLength={100}
                                 className="other-input"
                                 aria-label="Other input"
                             /></label>

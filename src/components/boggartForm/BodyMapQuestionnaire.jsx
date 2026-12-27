@@ -258,7 +258,7 @@ const BodyMapQuestionnaire = ({ selectedBodyParts, setSelectedBodyParts, mostPai
                     <div className="body-part-checkbox other-option">
                         <input type="checkbox" id="Other" checked={selectedBodyParts.includes('Other')} onChange={() => handleCheckboxChange('Other')} />
                         <label htmlFor="Other">
-                            <input type="text" value={otherBodyPart} onChange={handleOtherChange} placeholder={texts.other} className="other-input" />
+                            <input type="text" value={otherBodyPart} onChange={handleOtherChange} placeholder={texts.other} className="other-input" maxLength={100} />
                         </label>
                     </div>
                     {selectedBodyParts.length > 0 && (

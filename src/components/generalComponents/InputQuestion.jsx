@@ -44,6 +44,7 @@ const InputQuestion = ({
                 <textarea
                     id={id}
                     className="input-question-field long-text"
+                    maxLength={2000}
                     value={selectedValue || ''}
                     onChange={handleChange}
                     placeholder={finalPlaceholder}
@@ -55,7 +56,7 @@ const InputQuestion = ({
                     id={id}
                     type="text"
                     inputMode={inputType === "number" ? "numeric" : undefined}
-                    maxLength={inputType === "number" ? 9 : undefined}
+                    maxLength={inputType === "number" ? 9 : 300}
                     className={`input-question-field ${inputType === "number" ? "number-input" : "short-text"}`}
                     value={selectedValue || ''}
                     onChange={handleChange}
