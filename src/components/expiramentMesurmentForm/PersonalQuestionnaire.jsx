@@ -407,10 +407,6 @@ const PersonalQuestionnaire = () => {
                         </p>
                     </div>
 
-                    {currentStep === 1 && (
-                        <p className="account-note">{t('accountNote')}</p>
-                    )}
-
                     <div className="questionnaire">
                         <div className="question-grid">
                             {questions.map((question) => {
