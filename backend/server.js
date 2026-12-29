@@ -7,8 +7,6 @@ const sharp = require('sharp');
 const fetch = require('node-fetch');
 const { v4: uuidv4 } = require('uuid');
 const sql = require('mssql');
-const fs = require('fs');
-const path = require('path');
 const { uploadImageFromUrl } = require('./utils/azureStorage');
 
 const app = express();
@@ -1208,26 +1206,6 @@ app.get('/api/get-creature/:username', async (req, res) => {
 
 /* System, Auth & Debug Endpoints */
 
-// Connectivity test for the Azure SQL server.
-app.get('/api/test-db', async (req, res) => {
-    try {
-        const pool = await getDbConnection();
-        const result = await pool.request().query('SELECT COUNT(*) as count FROM [form1-Questionnaire]');
-
-        res.json({
-            message: 'Azure SQL connection successful!',
-            recordsCount: result.recordset[0].count,
-            success: true
-        });
-    } catch (error) {
-        console.error('❌ Database test failed:', error.message);
-        res.status(500).json({
-            message: 'Azure SQL connection failed',
-            error: error.message,
-            success: false
-        });
-    }
-});
 
 // Basic server health check and status uptime.
 app.get('/health', (req, res) => {
@@ -1250,7 +1228,6 @@ app.get('/', (req, res) => {
             'POST /forgot-password', 'POST /reset-password',
             'POST /api/create-image',
             'GET /api/check-status/:requestId',
-            'GET /api/test-db',
             'GET /health'
         ]
     });
@@ -1279,5 +1256,4 @@ app.listen(PORT, () => {
     console.log(`🔑 Using TTAPI key: ${TTAPI_KEY.substring(0, 8)}...`);
     console.log(`🌐 TTAPI Base URL: ${TTAPI_BASE_URL}`);
     console.log(`🏥 Health check: http://localhost:${PORT}/health`);
-    console.log(`🔍 Database test: http://localhost:${PORT}/api/test-db`);
 });

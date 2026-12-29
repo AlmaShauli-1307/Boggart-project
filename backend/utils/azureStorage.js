@@ -13,39 +13,6 @@ const blobServiceClient = BlobServiceClient.fromConnectionString(connectionStrin
 const containerClient = blobServiceClient.getContainerClient(containerName);
 
 /**
- * פונקציה חדשה: מעלה תמונה מפורמט Base64 או Buffer (מתאים ל-Weather)
- */
-async function uploadImageBuffer(dataString, username = 'user') {
-    try {
-        // פירוק ה-Base64 ל-Buffer
-        const matches = dataString.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-        let buffer;
-        let contentType;
-
-        if (matches) {
-            contentType = matches[1];
-            buffer = Buffer.from(matches[2], 'base64');
-        } else {
-            // אם זה כבר Buffer
-            buffer = dataString;
-            contentType = 'image/png';
-        }
-
-        const fileName = `weather-${username}-${uuidv4()}.png`;
-        const blockBlobClient = containerClient.getBlockBlobClient(fileName);
-
-        await blockBlobClient.uploadData(buffer, {
-            blobHTTPHeaders: { blobContentType: contentType }
-        });
-
-        return await generateSasUrl(fileName);
-    } catch (error) {
-        console.error('Error uploading buffer to Azure:', error.message);
-        throw error;
-    }
-}
-
-/**
  * מוריד תמונה מ-URL ומעלה אותה ל-Azure (הפונקציה המקורית שלך)
  */
 async function uploadImageFromUrl(imageUrl, originalFilename = null) {
@@ -117,20 +84,7 @@ async function generateSasUrl(blobName) {
     }
 }
 
-async function deleteImageFromAzure(blobUrl) {
-    try {
-        const urlParts = blobUrl.split('/');
-        const blobName = urlParts[urlParts.length - 1].split('?')[0];
-        const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-        await blockBlobClient.delete();
-    } catch (error) {
-        throw error;
-    }
-}
 
 module.exports = {
     uploadImageFromUrl,
-    uploadImageBuffer,
-    deleteImageFromAzure,
-    generateSasUrl
 };
