@@ -13,7 +13,7 @@
     font-family: 'Heebo', sans-serif !important;
 }
 
-html,
+/* body only: the page colour then fills the whole window (html coloured separately showed a grey strip under the navbar) */
 body {
     background-color: #EEF0ED;
     font-family: 'Roboto', 'Heebo', sans-serif;

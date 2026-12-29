@@ -8,7 +8,7 @@
     box-sizing: border-box;
 }
 
-html,
+/* body only: the page colour then fills the whole window (html coloured separately showed a grey strip under the navbar) */
 body {
     background-color: #EEF0ED;
     font-family: 'Roboto', sans-serif;
