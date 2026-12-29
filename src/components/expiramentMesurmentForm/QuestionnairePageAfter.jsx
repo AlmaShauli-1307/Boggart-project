@@ -402,7 +402,8 @@ const QuestionnairePageAfter = () => {
                         {!isVAS && !isSAM && formattedQuestions.map(question => shell(question.id, (() => {
                             if (question.questionType === 'yes_no') {
                                 return (
-                                    <Question
+                                    <div className="yes-no-question">
+<Question
                                         key={question.id}
                                         id={question.id}
                                         text={question.text}
@@ -410,6 +411,7 @@ const QuestionnairePageAfter = () => {
                                         onSelect={handleOptionSelect}
                                         options={question.options}
                                     />
+</div>
                                 );
                             }
                             if (question.questionType === 'shortText') {
@@ -452,7 +454,7 @@ const QuestionnairePageAfter = () => {
 
                     <div className="navigation">
                         {!screens.isFirstScreen && (
-                            <PrimaryButton text={t('previous')} onClick={handlePrevious} className="previous-button" />
+                            <PrimaryButton text={t('previous')} onClick={handlePrevious} className="previous-button secondary-button" />
                         )}
                         {!screens.isLastScreen ? (
                             <PrimaryButton text={t('next')} onClick={() => tryAdvance(missingIds, handleNext)} />

@@ -436,7 +436,7 @@ const PersonalQuestionnaire = () => {
                             <PrimaryButton
                                 text={t('previous')}
                                 onClick={handleBack}
-                                className="previous-button"
+                                className="previous-button secondary-button"
                             />
                         )}
 

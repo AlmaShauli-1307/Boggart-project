@@ -223,3 +223,35 @@ body {
         margin-bottom: 22px;
     }
 }
+
+/* Yes / No question (alone on its page): bigger question and answer buttons,
+   further from the top and with more space between the parts */
+.yes-no-question {
+    margin: 64px auto 44px;
+    max-width: 560px;
+}
+
+.yes-no-question .question-text {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.45;
+    margin-bottom: 40px;
+}
+
+.yes-no-question .scale-options {
+    gap: 28px;
+}
+
+.yes-no-question .scale-option {
+    min-width: 150px;
+    min-height: 60px;
+    font-size: 20px;
+    border-radius: 12px;
+}
+
+@media (max-width: 600px) {
+    .yes-no-question { margin: 44px auto 36px; }
+    .yes-no-question .question-text { font-size: 19px; margin-bottom: 32px; }
+    .yes-no-question .scale-options { gap: 18px; }
+    .yes-no-question .scale-option { min-width: 0; flex: 1; }
+}

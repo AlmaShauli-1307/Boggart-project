@@ -458,7 +458,7 @@ const DetailedQuestionnairePage = () => {
                             <PrimaryButton
                                 text={t('previous')}
                                 onClick={handlePrevious}
-                                className="previous-button"
+                                className="previous-button secondary-button"
                             />
                         )}
 
