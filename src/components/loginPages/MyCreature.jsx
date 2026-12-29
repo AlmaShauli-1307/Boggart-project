@@ -50,9 +50,13 @@ const MyCreature = () => {
                         setSelectedImage(quadrants[selected_image_index]);
                         setLoading(false);
                     };
+                    img.onerror = () => setLoading(false);
+                } else {
+                    setLoading(false);
                 }
             } catch (error) {
-                console.error("Error fetching creature:", error);
+                // 404 = no creature yet (e.g. the admin, whose simulation saves nothing): not an error
+                if (error.response?.status !== 404) console.error("Error fetching creature:", error);
                 setLoading(false);
             }
         };
