@@ -533,3 +533,11 @@ body {
     white-space: nowrap;
     width: auto;
 }
+
+/* Phones: step 2 (most painful area) right under the picture, before the
+   long list — so whoever taps the picture sees step 2 without scrolling. */
+@media (max-width: 768px) {
+    .body-map-section { order: 1; margin-bottom: 16px; }
+    .most-painful-section { order: 2; margin-top: 0; margin-bottom: 28px; }
+    .body-parts-section:not(.most-painful-section) { order: 3; }
+}
