@@ -1,6 +1,5 @@
 import React from 'react';
 import { useLanguage } from '../LanguageContext';
-import LanguageToggle from '../LanguageButton';
 import './LoadingPage.css';
 import logo from '../../images/logo.png';
 

@@ -14,7 +14,7 @@ const EmotionScalePage = ({
     showErrors = false,
     missingIds = []
 }) => {
-    const { language, t } = useLanguage();
+    const { language } = useLanguage();
 
     // Define translations for the title
     const titleText = language === 'he'

@@ -7,7 +7,6 @@ import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import { setUser } from '../generalComponents/session';
 
-const API_URL = process.env.REACT_APP_API_URL;
 
 // On mobile (especially iOS Safari) the keyboard can cover the focused field —
 // wait for the keyboard to open, then bring the field into view.

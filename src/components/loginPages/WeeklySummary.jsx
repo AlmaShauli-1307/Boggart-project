@@ -96,8 +96,6 @@ const WeeklySummary = ({ username, onViewChange }) => {
         return days;
     }, [dbHistory, appliedRange]);
 
-    const userData = JSON.parse(sessionStorage.getItem('user'));
-    const displayUsername = username || userData?.username;
 
     const exportToPDF = async () => {
         const userData = JSON.parse(sessionStorage.getItem('user'));

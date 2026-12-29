@@ -269,7 +269,7 @@ const ChangeBackgroundPage = () => {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'center', gap: '20px', marginTop: '40px' }}>
-                    {currentStep > 1 && !isLoading && currentStep != 4 && (
+                    {currentStep > 1 && !isLoading && currentStep !== 4 && (
                         <PrimaryButton
                             text={t('previous')}
                             onClick={() => setCurrentStep(prev => prev - 1)}
