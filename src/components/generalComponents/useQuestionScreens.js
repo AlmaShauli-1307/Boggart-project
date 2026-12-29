@@ -21,6 +21,21 @@ export const useIsMobile = () => {
     return isMobile;
 };
 
+// Phones: from question `fromId` on (the BPI, 0–10 scales), show the questions
+// as one continuous run of `size` per screen, ignoring the questionnaire's page
+// breaks (3 + 3 + ... would otherwise become 2 + 1, 2 + 1, ...).
+// Done by giving those questions new page numbers: one page per `size` questions.
+export const regroupOnPhone = (questions, fromId = 65, size = 2) => {
+    if (typeof window === 'undefined' || !window.matchMedia(MOBILE_QUERY).matches) return questions;
+    const startPage = Math.min(...questions.filter(q => Number(q.question_ID) >= fromId).map(q => Number(q.Page)));
+    if (!Number.isFinite(startPage)) return questions;
+    const before = questions.filter(q => Number(q.Page) < startPage);
+    const rest = questions
+        .filter(q => Number(q.Page) >= startPage)
+        .sort((a, b) => Number(a.Page) - Number(b.Page)); // stable: keeps the file order inside a page
+    return [...before, ...rest.map((q, i) => ({ ...q, Page: startPage + Math.floor(i / size) }))];
+};
+
 // `perScreen` is a number, or a function (questionsOfThePage) => number, so
 // some sections can use smaller screens (e.g. 2 questions from question 103).
 const useQuestionScreens = ({
@@ -37,7 +52,7 @@ const useQuestionScreens = ({
 
     const screensOf = (page) => {
         const all = pageQuestions(page);
-        const size = Math.max(1, typeof perScreen === 'function' ? perScreen(all) : perScreen);
+        const size = Math.max(1, typeof perScreen === 'function' ? perScreen(all, isMobile) : perScreen);
         if ((!isMobile && !splitOnDesktop) || all.length <= size || keepTogether(all)) return [all];
         const chunks = [];
         for (let i = 0; i < all.length; i += size) {
@@ -77,6 +92,24 @@ const useQuestionScreens = ({
         // continuing a saved questionnaire: a given screen of a page
         goToScreen: (sub) => setSubPage(Math.max(0, sub || 0)),
         screensInPage: (page) => screensOf(page).length,
+        // the first question of a screen (saved, so the place can be found again
+        // on another device where the screens are split differently)
+        firstIdOf: (page, sub = 0) => {
+            const list = screensOf(page);
+            const screen = list[Math.min(Math.max(sub, 0), list.length - 1)] || [];
+            return screen[0] ? Number(screen[0].question_ID) : null;
+        },
+        // the page and screen that contain a question
+        locate: (qid) => {
+            const last = Math.max(0, ...questions.map(q => Number(q.Page)).filter(Number.isFinite));
+            for (let p = 1; p <= last; p++) {
+                const list = screensOf(p);
+                for (let i = 0; i < list.length; i++) {
+                    if (list[i].some(q => Number(q.question_ID) === Number(qid))) return { page: p, sub: i };
+                }
+            }
+            return null;
+        },
     };
 };
 

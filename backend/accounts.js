@@ -104,6 +104,7 @@ module.exports = function registerAccountRoutes(app, d) {
             answers: saved.answers || {},
             page: saved.page || row.current_page || 1,
             sub: saved.sub || 0,
+            qid: saved.qid ?? null, // first question of the saved screen
         };
     };
 
@@ -270,7 +271,8 @@ module.exports = function registerAccountRoutes(app, d) {
         const sub = Number.isFinite(Number(body.sub)) ? Math.max(0, Math.round(Number(body.sub))) : 0;
         request.input('status', sql.NVarChar, body.done ? 'completed' : 'in_progress');
         request.input('page', sql.Int, page);
-        request.input('json', sql.NVarChar(sql.MAX), JSON.stringify({ answers: body.answers || {}, page, sub }));
+        const qid = Number.isFinite(Number(body.qid)) && body.qid !== null ? Math.round(Number(body.qid)) : null;
+        request.input('json', sql.NVarChar(sql.MAX), JSON.stringify({ answers: body.answers || {}, page, sub, qid }));
     };
     const answerOf = (answers, id) => asText(answers[id] ?? answers[String(id)] ?? null);
 

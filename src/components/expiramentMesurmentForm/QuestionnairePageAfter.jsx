@@ -13,7 +13,7 @@ import { fetchProgress, getUser, useProgressSaver } from '../generalComponents/s
 import QuestionShell from '../generalComponents/QuestionShell';
 import useQuestionnaireNav, { isAnswered } from '../generalComponents/useQuestionnaireNav';
 import ScrollHint from '../generalComponents/ScrollHint';
-import useQuestionScreens from '../generalComponents/useQuestionScreens';
+import useQuestionScreens, { regroupOnPhone } from '../generalComponents/useQuestionScreens';
 import Question from '../generalComponents/Question';
 import PainScaleQuestion from './PainScaleQuestion';
 import EmotionScalePage from './EmotionScalePage';
@@ -55,7 +55,8 @@ const QuestionnairePageAfter = () => {
         keepTogether: (qs) => qs.some(q => q['Page Title'] === 'SAM'),
         // from question 103 on, only 2 questions per phone screen
         // from the BPI pain ratings (question 65) on: 2 questions per screen
-        perScreen: (qs) => (qs.some(q => Number(q.question_ID) >= 65) ? 2 : 3),
+        // BPI (question 65 on, 0–10 scales): 2 per screen on phones, 3 on desktop
+        perScreen: (qs, isMobile) => (isMobile && qs.some(q => Number(q.question_ID) >= 65) ? 2 : 3),
     });
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 
@@ -90,7 +91,8 @@ const QuestionnairePageAfter = () => {
                     dynamicTyping: true,
                     skipEmptyLines: true,
                     complete: (results) => {
-                        const validQuestions = results.data.filter(q => q.question_ID !== null && q.question_ID !== undefined);
+                        // phones: the 0–10 questions (BPI) as a continuous run of 2 per screen
+                        const validQuestions = regroupOnPhone(results.data.filter(q => q.question_ID !== null && q.question_ID !== undefined));
                         setQuestions(validQuestions);
                         const maxPage = Math.max(...validQuestions.map(q => Number(q.Page)));
                         setTotalPages(maxPage);
@@ -179,10 +181,11 @@ const QuestionnairePageAfter = () => {
                     setSelectedBodyParts(map.painAreas || []);
                     setMostPainfulPart(map.mostPainful ?? null);
                 }
-                const page = Math.min(saved.page, lastPage);
+                const found = saved.qid != null ? screens.locate(saved.qid) : null;
+                const page = found ? found.page : Math.min(saved.page, lastPage);
                 setCurrentPage(page);
                 updatePageData(questions, page);
-                screens.goToScreen(saved.sub);
+                screens.goToScreen(found ? found.sub : saved.sub);
             }
             setRestored(true);
         });
@@ -210,7 +213,7 @@ const QuestionnairePageAfter = () => {
         const target = screens.subPage > 0
             ? { page: currentPage, sub: screens.subPage - 1 }
             : { page: Math.max(1, currentPage - 1), sub: currentPage > 1 ? screens.screensInPage(currentPage - 1) - 1 : 0 };
-        saveProgress({ answers: responses, ...target });
+        saveProgress({ answers: responses, ...target, qid: screens.firstIdOf(target.page, target.sub) });
         if (screens.subPage > 0) {
             screens.prevSubPage();
             return;
@@ -226,10 +229,8 @@ const QuestionnairePageAfter = () => {
     };
 
     const handleNext = () => {
-        saveProgress({
-            answers: responses,
-            ...(screens.isLastScreenOfPage ? { page: currentPage + 1, sub: 0 } : { page: currentPage, sub: screens.subPage + 1 }),
-        });
+        const target = screens.isLastScreenOfPage ? { page: currentPage + 1, sub: 0 } : { page: currentPage, sub: screens.subPage + 1 };
+        saveProgress({ answers: responses, ...target, qid: screens.firstIdOf(target.page, target.sub) });
         if (!screens.isLastScreenOfPage) {
             screens.nextSubPage();
             return;

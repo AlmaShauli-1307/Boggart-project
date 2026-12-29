@@ -32,7 +32,8 @@ const QuestionnairePage = ({ csvName }) => {
         questions, currentPage, totalPages,
         keepTogether: (qs) => qs.some(q => q['Page Title'] === 'SAM'),
         // from question 103 on, only 2 questions per phone screen
-        perScreen: (qs) => (qs.some(q => Number(q.question_ID) >= 65) ? 2 : 3),
+        // BPI (question 65 on, 0–10 scales): 2 per screen on phones, 3 on desktop
+        perScreen: (qs, isMobile) => (isMobile && qs.some(q => Number(q.question_ID) >= 65) ? 2 : 3),
     });
     const { showErrors, tryAdvance } = useQuestionnaireNav(`${currentPage}-${screens.subPage}`);
 

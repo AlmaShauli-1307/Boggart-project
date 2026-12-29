@@ -51,8 +51,8 @@ export async function fetchProgress() {
 export function useProgressSaver(form) {
     const queue = useRef(Promise.resolve());
 
-    const save = useCallback(({ answers, page, sub = 0, done = false }) => {
-        const run = () => apiPost(`/progress/${form}`, { answers, page, sub, done },
+    const save = useCallback(({ answers, page, sub = 0, qid = null, done = false }) => {
+        const run = () => apiPost(`/progress/${form}`, { answers, page, sub, qid, done },
             done ? {} : { attempts: 2, timeoutMs: 30000 });
         const result = queue.current.then(run, run);
         // a failed background save does not stop the next one
