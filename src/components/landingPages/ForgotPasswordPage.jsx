@@ -7,6 +7,7 @@ import './CreateAccountPage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import PasswordInput from '../generalComponents/PasswordInput';
 import { apiPost } from '../generalComponents/session';
 
 const PASSWORD_MIN = 6;
@@ -68,13 +69,16 @@ const ForgotPasswordPage = () => {
         setBusy(false);
     };
 
-    const input = (id, type, label, value, onChange, extra = {}) => (
-        <div className="form-group">
-            <label htmlFor={id} className="form-label">{label}</label>
-            <input id={id} type={type} className="form-input" value={value} dir="ltr"
-                onChange={(e) => { setError(''); onChange(e.target.value); }} {...extra} />
-        </div>
-    );
+    const input = (id, type, label, value, onChange, extra = {}) => {
+        const Input = type === 'password' ? PasswordInput : 'input';
+        return (
+            <div className="form-group">
+                <label htmlFor={id} className="form-label">{label}</label>
+                <Input id={id} {...(type === 'password' ? {} : { type })} className="form-input" value={value} dir="ltr"
+                    onChange={(e) => { setError(''); onChange(e.target.value); }} {...extra} />
+            </div>
+        );
+    };
 
     return (
         <div className="intro-page create-account-page" lang={language}>
@@ -128,7 +132,7 @@ const ForgotPasswordPage = () => {
                         {step !== 3 && (
                             <button className="create-account-link" onClick={() => navigate('/login')}>{t('resetBackToLogin')}</button>
                         )}
-                        <SubmitStatus submitting={false} error={submitError} />
+                        <SubmitStatus submitting={false} error={submitError} kind="reset" />
                     </div>
                 </main>
             </div>

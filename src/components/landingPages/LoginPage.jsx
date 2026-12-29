@@ -6,6 +6,7 @@ import './LandingPage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import { setUser } from '../generalComponents/session';
+import PasswordInput from '../generalComponents/PasswordInput';
 
 const API_URL = process.env.REACT_APP_API_URL;
 
@@ -83,9 +84,8 @@ const LoginPage = () => {
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
                         />
-                        <input
+                        <PasswordInput
                             className="login-input"
-                            type="password"
                             placeholder={t('loginPassword')}
                             onFocus={scrollFieldIntoView}
                             value={password}

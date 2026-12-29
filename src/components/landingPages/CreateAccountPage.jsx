@@ -7,6 +7,7 @@ import './CreateAccountPage.css';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import SubmitStatus, { SendingLabel } from '../generalComponents/SubmitStatus';
+import PasswordInput from '../generalComponents/PasswordInput';
 import { apiPost, fetchProgress, isLoggedIn, setUser } from '../generalComponents/session';
 
 const PASSWORD_MIN = 6;
@@ -83,20 +84,23 @@ const CreateAccountPage = () => {
         setIsSubmitting(false);
     };
 
-    const field = (id, type, label, extra = {}) => (
-        <div className="form-group">
-            <label htmlFor={id} className="form-label">{label}</label>
-            <input
-                id={id}
-                type={type}
-                className="form-input"
-                value={form[id]}
-                onChange={(e) => change(id, e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-                {...extra}
-            />
-        </div>
-    );
+    const field = (id, type, label, extra = {}) => {
+        const Input = type === 'password' ? PasswordInput : 'input';
+        return (
+            <div className="form-group">
+                <label htmlFor={id} className="form-label">{label}</label>
+                <Input
+                    id={id}
+                    {...(type === 'password' ? {} : { type })}
+                    className="form-input"
+                    value={form[id]}
+                    onChange={(e) => change(id, e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                    {...extra}
+                />
+            </div>
+        );
+    };
 
     return (
         <div className="intro-page create-account-page" lang={language}>
@@ -127,7 +131,7 @@ const CreateAccountPage = () => {
                                 disabled={isSubmitting}
                             />
                         </div>
-                        <SubmitStatus submitting={isSubmitting} error={submitError} />
+                        <SubmitStatus submitting={isSubmitting} error={submitError} kind="account" />
                     </div>
                 </main>
             </div>

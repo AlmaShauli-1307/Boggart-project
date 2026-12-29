@@ -1,18 +1,43 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../LanguageContext';
 import './SubmitStatus.css';
 
+// After this long without an answer, explain the wait (the database may be
+// waking up after a quiet period; the request is retried automatically).
+const SLOW_AFTER_MS = 6000;
+
+// Texts per kind of action
+const TEXTS = {
+    answers: { wait: 'submitWait', title: 'submitFailedTitle', text: 'submitFailedText' },
+    account: { wait: 'accountWait', title: 'accountFailedTitle', text: 'accountFailedText' },
+    reset: { wait: 'submitWaitShort', title: 'resetFailedTitle', text: 'resetFailedText' },
+};
+
 // Shown under the Submit button:
-// - while sending: animated dots + "this can take up to a minute, don't close the page"
-// - after a failed send: "your answers were NOT deleted — press Submit again"
-const SubmitStatus = ({ submitting, error }) => {
+// - while sending: animated dots + a short "sending..."; only if it takes a
+//   while, also "this can take a few more seconds, please don't close the page"
+// - after a failed send: what happened and what to do. The technical error
+//   code is written to the browser console only (for us), not shown on screen.
+const SubmitStatus = ({ submitting, error, kind = 'answers' }) => {
     const { t } = useLanguage();
+    const texts = TEXTS[kind] || TEXTS.answers;
+    const [slow, setSlow] = useState(false);
+
+    useEffect(() => {
+        if (!submitting) { setSlow(false); return undefined; }
+        const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, [submitting]);
+
+    useEffect(() => {
+        if (error) console.error('❌ Send failed. Error code:', error.code || 'unknown', error);
+    }, [error]);
 
     if (submitting) {
         return (
             <div className="submit-status sending" role="status" aria-live="polite">
                 <span className="sending-dots" aria-hidden="true"><i /><i /><i /></span>
-                <span>{t('submitWait')}</span>
+                <span>{t(texts.wait)}{slow ? ` ${t('submitSlow')}` : ''}</span>
             </div>
         );
     }
@@ -20,9 +45,8 @@ const SubmitStatus = ({ submitting, error }) => {
     if (error) {
         return (
             <div className="submit-status failed" role="alert">
-                <p className="submit-status-title">{t('submitFailedTitle')}</p>
-                <p>{t('submitFailedText')}</p>
-                {error.code && <p className="submit-status-code">{t('submitFailedCode')}: {error.code}</p>}
+                <p className="submit-status-title">{t(texts.title)}</p>
+                <p>{t(texts.text)}</p>
             </div>
         );
     }
