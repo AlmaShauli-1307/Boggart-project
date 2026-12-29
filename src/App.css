@@ -254,3 +254,44 @@ body {
 .app-progress-bar:hover {
   background: #2c756e;
 }
+/* ===== Page titles: one look on every page =====
+   English: La Belle Aurore. Hebrew: Fredoka, regular weight.
+   Same size everywhere (50px, 36px on phones). */
+.welcome-title,
+.intro-title,
+.boggart-welcome-title,
+.completion-title,
+.part-transition-title,
+.summary-centered-title,
+.admin-title,
+.my-creature-title {
+    font-family: 'La Belle Aurore', cursive !important;
+    font-weight: 400 !important;
+    font-size: 50px !important;
+    line-height: 125% !important;
+    letter-spacing: 0 !important;
+}
+
+[lang="he"] .welcome-title,
+[lang="he"] .intro-title,
+[lang="he"] .boggart-welcome-title,
+[lang="he"] .completion-title,
+[lang="he"] .part-transition-title,
+[lang="he"] .summary-centered-title,
+[lang="he"] .admin-title,
+[lang="he"] .my-creature-title {
+    font-family: 'Fredoka', sans-serif !important;
+}
+
+@media (max-width: 768px) {
+    .welcome-title,
+    .intro-title,
+    .boggart-welcome-title,
+    .completion-title,
+    .part-transition-title,
+    .summary-centered-title,
+    .admin-title,
+    .my-creature-title {
+        font-size: 36px !important;
+    }
+}

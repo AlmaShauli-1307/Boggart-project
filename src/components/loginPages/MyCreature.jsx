@@ -64,7 +64,7 @@ const MyCreature = () => {
         <div className="my-creature-container" style={{ paddingTop: '80px', textAlign: 'center' }}>
             <NavBar />
             <canvas ref={canvasRef} style={{ display: 'none' }} />
-            <h1>{t('myCreature')}</h1>
+            <h1 className="my-creature-title">{t('myCreature')}</h1>
             <div style={{ marginTop: '30px' }}>
                 {loading ? (
                     <div className="loading-screen"></div>
