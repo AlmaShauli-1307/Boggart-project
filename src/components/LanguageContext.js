@@ -237,6 +237,7 @@ const translations = {
 
     // Admin page
     adminNav: 'ניהול',
+    menu: 'תפריט',
     adminTitle: 'ניהול המחקר',
     adminLoadError: 'לא הצלחנו לטעון את הנתונים. נא לרענן את הדף.',
     adminSpaceTitle: 'מקום בבסיס הנתונים',
@@ -547,6 +548,7 @@ const translations = {
 
     // Admin page
     adminNav: 'Admin',
+    menu: 'Menu',
     adminTitle: 'Study admin',
     adminLoadError: 'We couldn\'t load the data. Please refresh the page.',
     adminSpaceTitle: 'Database space',
@@ -634,6 +636,8 @@ export const LanguageProvider = ({ children }) => {
 
   useEffect(() => {
     document.dir = language === 'he' ? 'rtl' : 'ltr';
+    // so [lang="he"] styles (Hebrew title font) apply on every page
+    document.documentElement.setAttribute('lang', language);
   }, [language]);
 
   const buttonLanguage = () => {

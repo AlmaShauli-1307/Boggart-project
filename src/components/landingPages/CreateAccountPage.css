@@ -46,11 +46,3 @@
     display: block;
     margin: 4px auto 0;
 }
-
-/* Title in the same font as the other English titles of the study
-   (Fredoka, like the part screens). The consent page's 'La Belle Aurore'
-   is never loaded, so the browser showed a fallback font. */
-.create-account-page .intro-title {
-    font-family: 'Fredoka', sans-serif;
-    font-weight: 600;
-}

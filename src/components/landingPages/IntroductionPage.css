@@ -102,11 +102,11 @@ body {
     font-family: 'Heebo', 'Fredoka', sans-serif !important;
 }
 
-/* טיפול ספציפי בכותרת אם אתה עדיין רוצה פונט שונה עבורה בעברית */
+/* כותרות: באנגלית La Belle Aurore, בעברית Fredoka רגיל – כמו בעמוד הבית
+   (טופס הסכמה, יצירת חשבון, לפני שמתחילים, איפוס סיסמה) */
 [lang="he"] .intro-title {
     font-family: 'Fredoka', sans-serif !important;
-    font-weight: 700;
-    /* או המשקל המועדף עליך */
+    font-weight: 400;
 }
 
 /* Consent form styling */
