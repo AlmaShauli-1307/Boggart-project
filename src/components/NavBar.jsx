@@ -44,7 +44,7 @@ const NavBar = () => {
                         )}
                     </div>
                     <div className="nav-user-actions">
-                        <span className="user-display-name">{user?.username}</span>
+                        <span className="user-display-name"><span className="nav-logged-in-as">{t('loggedInAs')} </span><bdi>{user?.username}</bdi></span>
                         <div className="nav-lang-wrapper">
                             <LanguageToggle isInNavbar={true} />
                         </div>

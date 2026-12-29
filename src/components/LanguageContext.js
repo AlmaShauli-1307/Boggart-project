@@ -238,6 +238,7 @@ const translations = {
     // Admin page
     adminNav: 'ניהול',
     menu: 'תפריט',
+    loggedInAs: 'מחובר/ת בתור:',
     adminTitle: 'ניהול המחקר',
     adminLoadError: 'לא הצלחנו לטעון את הנתונים. נא לרענן את הדף.',
     adminSpaceTitle: 'מקום בבסיס הנתונים',
@@ -549,6 +550,7 @@ const translations = {
     // Admin page
     adminNav: 'Admin',
     menu: 'Menu',
+    loggedInAs: 'Logged in as:',
     adminTitle: 'Study admin',
     adminLoadError: 'We couldn\'t load the data. Please refresh the page.',
     adminSpaceTitle: 'Database space',

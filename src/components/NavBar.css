@@ -62,6 +62,11 @@
     color: #333;
 }
 
+/* "logged in as" shows only in the phone menu */
+.nav-logged-in-as {
+    display: none;
+}
+
 .logout-nav-btn {
     background: none;
     border: 1px solid #ff4d4d;
@@ -149,12 +154,40 @@
         border-bottom: 1px solid #f0f0f0;
     }
 
+    /* who is logged in, then language + log out as two equal buttons */
     .nav-user-actions {
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
         gap: 10px;
-        padding-top: 8px;
+        padding-top: 12px;
+    }
+
+    .user-display-name {
+        grid-column: 1 / -1;
+        font-weight: 500;
+        color: #555;
+        font-size: 0.95rem;
+    }
+
+    .nav-logged-in-as {
+        display: inline;
+    }
+
+    .nav-lang-wrapper,
+    .nav-lang-wrapper button,
+    .logout-nav-btn {
+        width: 100%;
+    }
+
+    .nav-lang-wrapper button,
+    .logout-nav-btn {
+        height: 44px;
+        border-radius: 8px !important;
+        font-size: 15px !important;
+        padding: 0 12px !important;
+    }
+
+    .logout-nav-btn {
+        background: #ffffff;
     }
 }
