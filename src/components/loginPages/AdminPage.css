@@ -1,0 +1,108 @@
+.admin-page {
+    min-height: 100vh;
+    background: #E0ECE8;
+}
+
+.admin-content {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 110px 20px 60px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.admin-title {
+    font-family: 'Fredoka', 'Heebo', sans-serif;
+    font-weight: 600;
+    color: #295A4B;
+    text-align: center;
+    margin: 0 0 6px;
+}
+
+.admin-card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px 22px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+.admin-card h2 {
+    margin: 0 0 12px;
+    font-size: 20px;
+    color: #295A4B;
+}
+
+.admin-card p { margin: 0 0 12px; line-height: 1.55; }
+
+.admin-meter {
+    height: 18px;
+    background: #eef2f0;
+    border-radius: 9px;
+    overflow: hidden;
+}
+
+.admin-meter-fill { height: 100%; border-radius: 9px; transition: width .4s; }
+.admin-meter-fill.ok { background: #295A4B; }
+.admin-meter-fill.warn { background: #c9902f; }
+.admin-meter-fill.danger { background: #b42318; }
+
+.admin-meter-text { margin-top: 10px !important; font-weight: 600; }
+
+.admin-note { color: #555; font-size: 14px; }
+
+.admin-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    text-align: center;
+}
+
+.admin-stats div {
+    background: #f3f7f5;
+    border-radius: 12px;
+    padding: 12px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.admin-stats strong { font-size: 26px; color: #295A4B; }
+.admin-stats span { font-size: 13px; color: #444; }
+
+@media (max-width: 600px) {
+    .admin-stats { grid-template-columns: repeat(2, 1fr); }
+    .admin-content { padding-top: 90px; }
+}
+
+.admin-list { margin: 0 0 14px; padding-inline-start: 20px; line-height: 1.6; }
+
+.admin-danger-card { border: 2px solid #f1c7c2; }
+
+.admin-label { display: block; font-weight: 600; margin-bottom: 6px; }
+
+.admin-input {
+    width: 100%;
+    max-width: 260px;
+    padding: 10px 12px;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    font-size: 16px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+}
+
+.admin-delete-button {
+    background: #b42318;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.admin-delete-button:disabled { background: #d9a8a2; cursor: not-allowed; }
+
+.admin-error { color: #b42318; font-weight: 600; text-align: center; }
+.admin-success { color: #295A4B; font-weight: 600; margin-top: 12px !important; }

@@ -59,6 +59,7 @@ app.use(cors({
     },
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
+    exposedHeaders: ['X-Exported-At', 'Content-Disposition'], // admin download
     credentials: true,
     optionsSuccessStatus: 200
 }));
@@ -66,6 +67,10 @@ app.use(cors({
 app.options('*', cors());
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ limit: '5mb', extended: true }));
+
+// database space check on activity (set up in admin.js; at most once an hour)
+let checkDatabaseSpace = null;
+app.use((req, res, next) => { if (checkDatabaseSpace) checkDatabaseSpace(); next(); });
 
 /* Helper Functions */
 
@@ -475,11 +480,16 @@ async function handleTTAPIProcess(requestId, prompt) {
 
 /* Questionnaire & Data Submission Endpoints */
 // Accounts, page-by-page saving, login and password reset: see accounts.js
-require('./accounts')(app, {
+const { requireAuth } = require('./accounts')(app, {
     sql, getDbConnection, fit, columnLimit, digitsOnly, normalizePhone, asText, range,
     dbErrorCode, generatePainDescription,
     FORM1_LAST_ID, FORM3_LAST_ID, FORM2_FIRST_ID, FORM2_LAST_ID, FORM2_PAIN_DURATION_ID,
 });
+// researcher tools: usage, Excel download, cleanup, 85% e-mail
+checkDatabaseSpace = require('./admin')(app, {
+    sql, getDbConnection, requireAuth, dbErrorCode,
+    FORM1_LAST_ID, FORM3_LAST_ID, FORM2_FIRST_ID, FORM2_LAST_ID,
+}).checkSpace;
 
 /* Image Generation & Midjourney Endpoints */
 
@@ -775,6 +785,8 @@ app.get('/api/get-daily-character/:username', async (req, res) => {
 
 // Returns the question index that SHOULD currently be displayed to the user.
 app.get('/api/get-daily-question-index/:username', async (req, res) => {
+  // (an error here used to crash the whole server: no try/catch around it)
+  try {
     const pool = await getDbConnection();
     const TOTAL_QUESTIONS = 14;
 
@@ -818,6 +830,10 @@ app.get('/api/get-daily-question-index/:username', async (req, res) => {
         index,
         form1Id: userResult.recordset[0]?.form1Id || null
     });
+  } catch (error) {
+    console.error('❌ get-daily-question-index:', error.message);
+    res.status(500).json({ success: false, index: 0, message: error.message });
+  }
 });
 
 // Advanced workflow: Removes background, generates new SAM-based weather, and merges layers.

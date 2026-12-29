@@ -21,7 +21,7 @@ export const setUser = (user, token) => {
 export const clearUser = () => sessionStorage.removeItem(KEY);
 export const isLoggedIn = () => !!getUser()?.token;
 
-const authHeaders = () => {
+export const authHeaders = () => {
     const token = getUser()?.token;
     return token ? { Authorization: `Bearer ${token}` } : {};
 };

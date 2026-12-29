@@ -29,8 +29,8 @@ const NavBar = () => {
                         <button className="nav-btn" onClick={() => navigate('/WeeklySummary')}>{t('weekly_summary')}</button>
                         <button className="nav-btn" onClick={() => navigate('/MonthlySummary')}>{t('monthly_summary')}</button>
                         {isAdmin && (
-                            <button className="nav-btn admin-badge" onClick={() => navigate('/form2', { state: { isDemo: true } })}>
-                                {t('form2_button')}
+                            <button className="nav-btn admin-badge" onClick={() => navigate('/admin')}>
+                                {t('adminNav')}
                             </button>
                         )}
                     </div>

@@ -16,6 +16,7 @@ import PartTransitionPage from "./landingPages/PartTransitionPage";
 import LoginPage from "./landingPages/LoginPage";
 import CreateAccountPage from "./landingPages/CreateAccountPage";
 import ForgotPasswordPage from "./landingPages/ForgotPasswordPage";
+import AdminPage from "./loginPages/AdminPage";
 import HomeLoginPage from "./landingPages/HomePageLogin";
 import MyCreature from "./loginPages/MyCreature";
 import ChangeBackground from "./loginPages/ChangeBackground";
@@ -30,6 +31,7 @@ function AppRoutes() {
                     <Route path="/" element={<LandingPage />} />
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="/admin" element={<AdminPage />} />
                     <Route path="/create-account" element={<CreateAccountPage />} />
                     <Route path="/home-login" element={<HomeLoginPage />} />
                     <Route path="/my-creature" element={<MyCreature />} />

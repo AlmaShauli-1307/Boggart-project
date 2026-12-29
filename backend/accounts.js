@@ -240,7 +240,8 @@ module.exports = function registerAccountRoutes(app, d) {
 
             const user = { id: row.id, username: row.username, role: row.role, form1Id: row.form1Id };
             let next = STAGE_ROUTES.done;
-            if (row.form1Id) next = (await loadProgress(pool, row.form1Id)).next;
+            if (row.role === 'admin') next = '/admin';          // researcher → admin page
+            else if (row.form1Id) next = (await loadProgress(pool, row.form1Id)).next;
             res.json({ success: true, token: makeToken(user), user, next });
         } catch (error) {
             console.error('❌ Login error:', error.message);
