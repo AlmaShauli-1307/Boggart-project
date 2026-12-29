@@ -64,9 +64,17 @@ export const SendingLabel = ({ text }) => (
 
 export default SubmitStatus;
 
-// While the saved answers are loaded from the server (continuing / going back)
+// While the page checks with the server where the participant is (a new
+// participant, or one coming back to continue). Usually a fraction of a
+// second, so it only appears if it takes longer than that.
 export const LoadingSaved = () => {
     const { t } = useLanguage();
+    const [show, setShow] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setShow(true), 400);
+        return () => clearTimeout(timer);
+    }, []);
+    if (!show) return null;
     return (
         <div className="submit-status sending" role="status" aria-live="polite">
             <span className="sending-dots" aria-hidden="true"><i /><i /><i /></span>

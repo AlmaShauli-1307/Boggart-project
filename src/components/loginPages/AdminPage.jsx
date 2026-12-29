@@ -100,7 +100,7 @@ const AdminPage = () => {
                 {/* database space */}
                 <section className="admin-card">
                     <h2>{t('adminSpaceTitle')}</h2>
-                    {!usage ? <SendingLabel text={t('loadingAnswers')} /> : (
+                    {!usage ? <SendingLabel text={t('loadingData')} /> : (
                         <>
                             <div className="admin-meter" aria-label={t('adminSpaceTitle')}>
                                 <div className={`admin-meter-fill ${level}`} style={{ width: `${Math.min(percent || 0, 100)}%` }} />
