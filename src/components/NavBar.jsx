@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { fetchProgress, getUser, setUser } from './generalComponents/session';
 import { useLanguage } from './LanguageContext';
 import LanguageToggle from './LanguageButton';
 import logo from '../images/logo.png';
@@ -10,6 +11,29 @@ const NavBar = () => {
     const navigate = useNavigate();
     const user = JSON.parse(sessionStorage.getItem('user'));
     const isAdmin = user?.role === 'admin';
+    const location = useLocation();
+    // the researcher sees the diary pages only after she filled the
+    // questionnaires herself (from the admin page), like every participant
+    const [adminDone, setAdminDone] = useState(!!user?.participantDone);
+    const showDiary = !isAdmin || adminDone;
+
+    useEffect(() => {
+        if (!isAdmin || adminDone || location.pathname === '/admin') return;
+        // maybe she has just finished: ask the server before sending her back
+        let active = true;
+        (async () => {
+            const p = getUser()?.form1Id ? await fetchProgress() : null;
+            if (!active) return;
+            if (p && p.stage === 'done') {
+                setUser({ ...getUser(), participantDone: true });
+                setAdminDone(true);
+            } else {
+                navigate('/admin', { replace: true });
+            }
+        })();
+        return () => { active = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.pathname]);
     // phones: the links open from a menu button (they don't fit in one row)
     const [menuOpen, setMenuOpen] = useState(false);
     const go = (path, state) => { setMenuOpen(false); navigate(path, state ? { state } : undefined); };
@@ -30,6 +54,7 @@ const NavBar = () => {
                 </button>
                 <div className="nav-inner-container">
                     <div className="nav-links-left">
+                        {showDiary && <>
                         <button className="nav-btn" onClick={() => go('/home-login')}>{t('home')}</button>
                         <button className="nav-btn" onClick={() => go('/my-creature')}>{t('my_creature')}</button>
                         <button className="nav-btn change-bg-btn" onClick={() => go('/change-background')}>
@@ -37,6 +62,7 @@ const NavBar = () => {
                         </button>
                         <button className="nav-btn" onClick={() => go('/WeeklySummary')}>{t('weekly_summary')}</button>
                         <button className="nav-btn" onClick={() => go('/MonthlySummary')}>{t('monthly_summary')}</button>
+                        </>}
                         {isAdmin && (
                             <button className="nav-btn admin-badge" onClick={() => go('/admin')}>
                                 {t('adminNav')}

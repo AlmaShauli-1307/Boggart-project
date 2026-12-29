@@ -4,7 +4,7 @@ import NavBar from '../NavBar';
 import { useLanguage } from '../LanguageContext';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import { SendingLabel } from '../generalComponents/SubmitStatus';
-import { apiPost, authHeaders, getUser } from '../generalComponents/session';
+import { apiPost, authHeaders, getUser, setUser, fetchProgress } from '../generalComponents/session';
 import './AdminPage.css';
 
 const API_BASE_URL = process.env.REACT_APP_API_URL;
@@ -25,6 +25,26 @@ const AdminPage = () => {
     const [confirmText, setConfirmText] = useState('');
     const [deleting, setDeleting] = useState(false);
     const [result, setResult] = useState(null);
+    // her own participation: null = not started, 'form1'...'meet' = in the middle, 'done'
+    const [myStage, setMyStage] = useState(user?.form1Id ? (user.participantDone ? 'done' : 'form1') : null);
+    const [opening, setOpening] = useState(false);
+    const [myError, setMyError] = useState('');
+
+    const openMyQuestionnaires = async () => {
+        setOpening(true); setMyError('');
+        try {
+            const r = await apiPost('/admin/become-participant', {}, { attempts: 2, timeoutMs: 30000 });
+            const data = r.data || r;
+            if (!data.success) throw new Error(data.error || 'failed');
+            setUser({ ...data.user, participantDone: data.stage === 'done' }, data.token);
+            // first part: start with the "before you start" explanation, like everyone
+            navigate(data.stage === 'form1' ? '/before-you-start' : data.next);
+        } catch (e) {
+            console.error('❌ Could not open my questionnaires:', e);
+            setMyError(t('adminMyFailed'));
+            setOpening(false);
+        }
+    };
 
     const loadUsage = useCallback(async () => {
         try {
@@ -40,6 +60,15 @@ const AdminPage = () => {
     useEffect(() => {
         if (user?.role !== 'admin' || !user?.token) { navigate('/login', { replace: true }); return; }
         loadUsage();
+        // her own questionnaires: has she started / finished them?
+        if (user.form1Id) {
+            fetchProgress().then(p => {
+                if (!p) return;
+                const done = p.stage === 'done';
+                setMyStage(p.stage);
+                setUser({ ...getUser(), participantDone: done });
+            });
+        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -184,6 +213,25 @@ const AdminPage = () => {
                             {t('adminDeleteDone')
                                 .replace('{a}', result.removedUnfinished).replace('{b}', result.clearedFinished).replace('{c}', result.removedAfter)}
                         </p>
+                    )}
+                </section>
+
+                {/* her own questionnaires, with her account */}
+                <section className="admin-card">
+                    <h2>{t('adminMyTitle')}</h2>
+                    {myStage === 'done' ? (
+                        <>
+                            <p>{t('adminMyDone')}</p>
+                            <PrimaryButton text={t('adminMyDiary')} onClick={() => navigate('/home-login')} />
+                        </>
+                    ) : (
+                        <>
+                            <p>{t('adminMyText')}</p>
+                            <button className="primary-button" onClick={openMyQuestionnaires} disabled={opening}>
+                                {opening ? <SendingLabel text={t('loadingData')} /> : t(myStage ? 'adminMyContinue' : 'adminMyStart')}
+                            </button>
+                            {myError && <p className="admin-error" role="alert">{myError}</p>}
+                        </>
                     )}
                 </section>
 

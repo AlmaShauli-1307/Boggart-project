@@ -241,8 +241,11 @@ module.exports = function registerAccountRoutes(app, d) {
 
             const user = { id: row.id, username: row.username, role: row.role, form1Id: row.form1Id };
             let next = STAGE_ROUTES.done;
-            if (row.role === 'admin') next = '/admin';          // researcher → admin page
-            else if (row.form1Id) next = (await loadProgress(pool, row.form1Id)).next;
+            if (row.role === 'admin') {
+                next = '/admin';                                  // researcher → admin page
+                // has she finished the questionnaires herself? (opens the diary for her)
+                user.participantDone = row.form1Id ? (await loadProgress(pool, row.form1Id)).stage === 'done' : false;
+            } else if (row.form1Id) next = (await loadProgress(pool, row.form1Id)).next;
             res.json({ success: true, token: makeToken(user), user, next });
         } catch (error) {
             console.error('❌ Login error:', error.message);
@@ -258,6 +261,46 @@ module.exports = function registerAccountRoutes(app, d) {
             res.json({ success: true, form1Id: req.auth.f1, ...(await loadProgress(pool, req.auth.f1)) });
         } catch (error) {
             fail(res, error, 'Progress');
+        }
+    });
+
+    // ---- the researcher fills the questionnaires herself ---------------------
+    // Admins have no participant number. The first time she presses
+    // "fill the questionnaires", she gets one (a new Before row, like at
+    // register); afterwards the same number is reused, so she continues where
+    // she stopped. The new token carries the number, so every save and the
+    // diary work for her exactly as for a participant.
+    app.post('/admin/become-participant', requireAuth, async (req, res) => {
+        if (req.auth.role !== 'admin') return res.status(403).json({ success: false, error: 'NOT_ADMIN' });
+        try {
+            const pool = await getDbConnection();
+            const tx = new sql.Transaction(pool);
+            await tx.begin();
+            let row;
+            try {
+                const r = await new sql.Request(tx).input('uid', sql.Int, req.auth.uid).query(`
+                    DECLARE @f1 INT = (SELECT Number_tested FROM users WITH (UPDLOCK) WHERE id = @uid AND role = 'admin');
+                    IF @f1 IS NULL OR NOT EXISTS (SELECT 1 FROM [form1-Questionnaire] WHERE id = @f1)
+                    BEGIN
+                        INSERT INTO [form1-Questionnaire] (participant_name, [Before/After], status, current_page, updated_at)
+                        VALUES ((SELECT username FROM users WHERE id = @uid), 'Before', 'in_progress', 1, SYSUTCDATETIME());
+                        SET @f1 = SCOPE_IDENTITY();
+                        UPDATE [form1-Questionnaire] SET Number_tested = @f1 WHERE id = @f1;
+                        UPDATE users SET Number_tested = @f1 WHERE id = @uid;
+                    END
+                    SELECT id, username, role, Number_tested AS form1Id FROM users WHERE id = @uid;`);
+                row = r.recordset[0];
+                await tx.commit();
+            } catch (e) {
+                try { await tx.rollback(); } catch (_) { /* already rolled back */ }
+                throw e;
+            }
+            if (!row) return res.status(404).json({ success: false, error: 'NOT_FOUND' });
+            const user = { id: row.id, username: row.username, role: row.role, form1Id: row.form1Id };
+            const progress = await loadProgress(pool, row.form1Id);
+            res.json({ success: true, token: makeToken(user), user, stage: progress.stage, next: progress.next });
+        } catch (error) {
+            fail(res, error, 'Admin as participant');
         }
     });
 
