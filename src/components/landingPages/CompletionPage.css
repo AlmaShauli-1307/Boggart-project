@@ -92,3 +92,10 @@
         padding: 0 20px;
     }
 }
+/* two buttons: personal area (main) above, home page (outlined) below */
+.completion-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}

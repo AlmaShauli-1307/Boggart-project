@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import './CompletionPage.css';
 import logo from '../../images/logo.png'; 
 import PrimaryButton from '../generalComponents/PrimaryButton';
+import { isLoggedIn } from '../generalComponents/session';
 
 const CompletionPage = () => {
     const navigate = useNavigate();
@@ -38,9 +39,17 @@ const CompletionPage = () => {
                     </p>
 
                     <div className="completion-cta">
+                        {/* the participant is logged in already: straight to the pain diary */}
+                        {isLoggedIn() && (
+                            <PrimaryButton
+                                text={t('goToPersonalArea')}
+                                onClick={() => navigate('/home-login', { replace: true })}
+                            />
+                        )}
                         <PrimaryButton
                             text={t('return')}
                             onClick={handleContinue}
+                            className={isLoggedIn() ? 'secondary-button' : ''}
                         />
                     </div>
                 </main>

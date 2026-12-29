@@ -208,6 +208,7 @@ const translations = {
     // Accounts / forgot password
     loadingAnswers: 'רגע, מכינים את השאלון...',
     loadingData: 'טוען...',
+    goToPersonalArea: 'לאזור האישי',
     accountTitle: 'יצירת חשבון',
     accountText: 'בחר/י שם משתמש וסיסמה, והוסף/י כתובת מייל. התשובות שלך יישמרו אחרי כל עמוד, כך שאפשר לעצור ולהמשיך מאותו מקום בכניסה הבאה. בעזרת שם המשתמש והסיסמה תיכנס/י גם ליומן הכאב.',
     accountEmail: 'כתובת מייל',
@@ -536,6 +537,7 @@ const translations = {
     // Accounts / forgot password
     loadingAnswers: 'One moment, preparing the questionnaire...',
     loadingData: 'Loading...',
+    goToPersonalArea: 'To my personal area',
     accountTitle: 'Create an account',
     accountText: 'Choose a username and password, and add your e-mail. Your answers are saved after every page, so you can stop and continue from the same place next time you log in. You will also use this username and password to enter the pain diary.',
     accountEmail: 'E-mail',
