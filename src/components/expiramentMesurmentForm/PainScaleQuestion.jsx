@@ -1,6 +1,7 @@
 import React from 'react';
 import './PainScaleQuestion.css';
 import Question from '../generalComponents/Question';
+import { useLanguage } from '../LanguageContext';
 
 
 // Import all face images
@@ -27,8 +28,9 @@ const PainScaleQuestion = ({
     // Generate array of options
     const options = Array.from({ length: max - min + 1 }, (_, i) => i + min);
 
-    // Face emoji labels
-    const faceLabels = [
+    // Words under the faces (0–10), in the language of the page
+    const { language } = useLanguage();
+    const faceLabelsEn = [
         'Pain Free',
         'Very Mild',
         'Discomforting',
@@ -41,6 +43,20 @@ const PainScaleQuestion = ({
         'Excruciating Unbearable',
         'Unimaginable Unspeakable'
     ];
+    const faceLabelsHe = [
+        'ללא כאב',
+        'קל מאוד',
+        'לא נוח',
+        'נסבל',
+        'מציק',
+        'מציק מאוד',
+        'חזק',
+        'חזק מאוד',
+        'נורא ביותר',
+        'מייסר, בלתי נסבל',
+        'מעבר לכל דמיון, בלתי ניתן לתיאור'
+    ];
+    const faceLabels = language === 'he' ? faceLabelsHe : faceLabelsEn;
 
     // Array of imported face images
     const faceImages = [
@@ -71,7 +87,7 @@ const PainScaleQuestion = ({
                                 alt=""
                                 className="pain-face"
                             />
-                            <span className="pain-label">{faceLabels[value]}</span>
+                            <span className="pain-label" dir={language === 'he' ? 'rtl' : 'ltr'}>{faceLabels[value]}</span>
                             <span className="pain-value">{value}</span>
                         </button>
                     );
