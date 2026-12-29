@@ -12,7 +12,7 @@ IF OBJECT_ID('admin_alerts') IS NULL
 CREATE TABLE admin_alerts (
     id      INT IDENTITY(1,1) PRIMARY KEY,
     kind    NVARCHAR(30)  NOT NULL,           -- 'db_space'
-    percent DECIMAL(5,1)  NULL,               -- how full the database was
+    used_percent DECIMAL(5,1) NULL,           -- how full the database was ('percent' is a reserved SQL word)
     sent_at DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME()
 );
 

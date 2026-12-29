@@ -258,7 +258,7 @@ module.exports = function registerAdminRoutes(app, d) {
                     `ההודעה הזו נשלחת לכל היותר פעם בשבוע.\n\nמערכת בוגארט`,
             });
             await pool.request().input('p', sql.Decimal(5, 1), usage.percent)
-                .query("INSERT INTO admin_alerts (kind, percent) VALUES ('db_space', @p)");
+                .query("INSERT INTO admin_alerts (kind, used_percent) VALUES ('db_space', @p)");
             console.log('📧 Space alert sent to', to.length, 'admin(s) at', usage.percent, '%');
             return { sent: true, ...usage };
         } catch (e) {
