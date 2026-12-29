@@ -18,8 +18,11 @@ const NavBar = () => {
     const showDiary = !isAdmin || adminDone;
 
     useEffect(() => {
-        if (!isAdmin || adminDone || location.pathname === '/admin') return;
-        // maybe she has just finished: ask the server before sending her back
+        if (!isAdmin || adminDone) return;
+        const onAdminPage = location.pathname === '/admin';
+        if (onAdminPage && !getUser()?.form1Id) return; // never started: nothing to check
+        // maybe she has just finished: ask the server (and, outside the admin
+        // page, send her back there if she has not)
         let active = true;
         (async () => {
             const p = getUser()?.form1Id ? await fetchProgress() : null;
@@ -27,7 +30,7 @@ const NavBar = () => {
             if (p && p.stage === 'done') {
                 setUser({ ...getUser(), participantDone: true });
                 setAdminDone(true);
-            } else {
+            } else if (!onAdminPage) {
                 navigate('/admin', { replace: true });
             }
         })();
