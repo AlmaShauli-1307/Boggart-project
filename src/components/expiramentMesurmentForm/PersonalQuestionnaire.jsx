@@ -93,6 +93,7 @@ const PersonalQuestionnaire = () => {
             'Married': language === 'he' ? 'נשוי/אה' : 'Married',
             'Separated or divorced': language === 'he' ? 'פרוד/ה או גרוש/ה' : 'Separated or divorced',
             'Widowed': language === 'he' ? 'אלמן/ה' : 'Widowed',
+            '0–3 months (no chronic pain)': language === 'he' ? '0–3 חודשים (לא סובל/ת מכאב כרוני)' : '0–3 months (no chronic pain)',
             '3–6 months': language === 'he' ? '3–6 חודשים' : '3–6 months',
             '6–12 months': language === 'he' ? '6–12 חודשים' : '6–12 months',
             '1–3 years': language === 'he' ? '1–3 שנים' : '1–3 years',
@@ -185,7 +186,7 @@ const PersonalQuestionnaire = () => {
         {
             id: 148,
             text: t('painDuration'),
-            options: ['3–6 months', '6–12 months', '1–3 years', '3–10 years', '>10 years']
+            options: ['0–3 months (no chronic pain)', '3–6 months', '6–12 months', '1–3 years', '3–10 years', '>10 years']
                 .map(opt => ({ value: opt, label: translateOption(opt) })),
             questionType: "dropdown",
         },
