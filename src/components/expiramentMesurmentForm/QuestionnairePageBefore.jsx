@@ -274,6 +274,7 @@ const QuestionnairePageBefore = () => {
 
     const currentPageQuestions = getCurrentPageQuestions();
     const hasBodyMap = currentPageQuestions.some(q => q.question_ID === BODY_MAP_QUESTION_ID);
+    const hasYesNo = currentPageQuestions.some(q => q.question_ID === YES_NO_QUESTION_ID);
 
     const formattedQuestions = currentPageQuestions
         .filter(q => q.question_ID !== BODY_MAP_QUESTION_ID)

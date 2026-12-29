@@ -143,7 +143,21 @@ async function getStorageUsage() {
     return value;
 }
 
+async function deleteImageFromAzure(blobUrl) {
+    try {
+        const urlParts = blobUrl.split('/');
+        const blobName = urlParts[urlParts.length - 1].split('?')[0];
+        const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+        await blockBlobClient.delete();
+    } catch (error) {
+        throw error;
+    }
+}
+
 module.exports = {
     uploadImageFromUrl,
+    uploadImageBuffer,
+    deleteImageFromAzure,
+    generateSasUrl,
     getStorageUsage,
 };

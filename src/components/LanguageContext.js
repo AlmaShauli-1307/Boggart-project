@@ -1,3 +1,4 @@
+import e from 'cors';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const LanguageContext = createContext();
@@ -12,6 +13,8 @@ const translations = {
     // Landing Page
     welcomeTitle: 'ברוכים הבאים לפרויקט בוגארט!',
     welcomeDescription: 'הפרויקט מהווה חלק ממחקר אקדמי, ובמהלכו תתבקשו תחילה למלא סדרת שאלונים שיסייעו לנו להעמיק את ההבנה בנושא כאב כרוני. בהמשך, תשתתפו בחוויה אינטראקטיבית ייחודית, שנועדה לחקור את חוויית הכאב הכרוני שלכם ולבחון דרכים חדשניות להתמודדות עמו.',
+    letsStart: 'בואו נתחיל',
+    login: 'כניסה',
     startStudy: 'בואו נתחיל במחקר',
     painDiaryLogin: 'כניסה ליומן כאב',
 
@@ -23,17 +26,22 @@ const translations = {
     backToLanding: 'חזרה לעמוד הבית',
 
     // NavBar
+    welcome_message: 'ברוך הבא',
     my_creature: 'היצור שלי',
+    weekly_summary: 'סיכום שבועי',
+    monthly_summary: 'סיכום חודשי',
     form2_button: 'סימולציה',
     home: 'עמוד הבית',
     logout: 'התנתק',
 
     // Home Login Page
+    save_update: 'שמור עדכון',
     welcomeHome: 'ברוך הבא ',
     samValenceQuestion: 'נא דרג/י כיצד את/ה מרגיש/ה כרגע, כאשר 1 מייצג מצב שלילי מאוד ו־9 מייצג מצב חיובי מאוד.',
     samArousalQuestion: 'נא דרג/י את רמת העוררות שלך, כאשר 1 מייצג רוגע ושלווה ו־9 מייצג עוררות רגשית גבוהה.',
     updateWeatherBtn: 'עדכן',
     processingAI: 'מעדכן...',
+    creatingAtmosphere: ' המלאכותית יוצרת את האווירה החדשה שלך.הבינה..',
     myCreature: 'היצור שלי',
     notFound: 'לא נמצא יצור במערכת.',
 
@@ -46,6 +54,10 @@ const translations = {
     avatar_do: "מה היית רוצה לעשות עם הדמות היום?",
     whatAvatarNeed: "מה הדמות צריכה ממך היום?",
     avatar_tells: "מה הדמות מנסה להגיד לך היום?",
+    happy1: 'שמח',
+    sad: 'עצוב',
+    anxious: 'חרד',
+    tired: 'עייף',
     calm: 'רגוע',
     yourCreature: "הנה הבוגרט שלך. בואו נגלה מה עובר עליו היום",
     notAtAll: 'בכלל לא',
@@ -61,15 +73,19 @@ const translations = {
     to: 'עד',
     updatingTable: 'מעדכן טבלה...',
     updateTable: 'עדכן טבלה',
+    rangeError: 'הטווח חייב להיות בין 1 ל-31 יום',
 
     // Table Summary
     day: 'יום',
+    date: 'תאריך',
     status: 'סטטוס',
     pain: 'עוצמת כאב',
     emotion: 'מצב רגשי',
     arousal: 'עוררות',
     energy: 'תפקוד',
     ability: 'מסוגלות',
+    dialogue: 'דיאלוג',
+    missingEntry: 'אין תיעוד',
 
     // Parts of the first visit (band at the top + screens between parts)
     partOf: 'חלק {n} מתוך {total}',
@@ -131,9 +147,15 @@ const translations = {
     introBegin: 'להתחיל מחקר',
 
     // Landing page boggart
+    boggartWelcomeTitle: 'התבוננות עצמית',
+    boggartWelcomeDescription1: 'כעת תונחה/י דרך שאלון התבוננות עצמית, שיאפשר לך מבט פנימי על הכאב המתמשך שלך.',
+    boggartWelcomeDescription2: 'אנא קחו כמה דקות לשבת במקום שקט ולהתמקד בכאב שלך לפני שנתחיל.',
+    boggartWelcomeDescription3: 'נסה/י לקבוע כיצד את/ה חווה את הכאב שלך, ותאר/י אותו כדי להבין אותו בצורה עמוקה יותר',
 
     // PersonalQuestionnaire
+    personalInfoTitle: 'מידע אישי',
     personalInfoInstructions: 'אנו מזמינים אותך לענות על מספר שאלות לגבי הפרטים האישיים שלך:',
+    accountNote: 'בחר/י שם משתמש וסיסמה. איתם תיכנס/י לאתר בשבועיים הקרובים כדי למלא את יומן הכאב — כדאי לרשום אותם במקום שקל למצוא.',
     birthDate: 'תאריך לידה',
     name: 'שם',
     date: 'תאריך',
@@ -264,6 +286,7 @@ const translations = {
     textFieldHint: "אפשר לכתוב 'ללא' אם אין",
 
     // Error messages
+    errorMissingConnection: 'שגיאה: חסר חיבור לטפסים קודמים. אנא התחל מחדש את התהליך.',
     errorCreateAvatar: 'שגיאה ביצירת הדמות. אנא נסה/י שוב.',
 
     // Loading Page
@@ -274,6 +297,8 @@ const translations = {
     meetYourPainDescription: 'בחר/י אחת מארבע אפשרויות למטה:',
     thatMyPain: "זה הכאב שלי!",
     regenerate: 'יצירה מחדש',
+    loading: 'טוען את הדמיית הכאב שלך...',
+    continueAnyway: 'תמשיך בכל מקרה',
 
     // Meet Your Pain Rate
     introMeetYourPainRate: 'התבונן/י לעומק בתמונה שנוצרה של הכאב שלך',
@@ -303,6 +328,8 @@ const translations = {
     // Landing Page
     welcomeTitle: 'Welcome to the Boggart project!',
     welcomeDescription: 'As part of a research study, you will first complete a series of questionnaires that will contribute to our understanding of chronic pain. Following this, you will experience an interactive session designed to explore and address your chronic pain in a unique and innovative way',
+    letsStart: "Let's Start",
+    login: 'Login',
     startStudy: "Let's start the study",
     painDiaryLogin: 'Log in to the pain diary',
 
@@ -315,15 +342,21 @@ const translations = {
     logout: 'Logout',
 
     // NavBar
+    welcome_message: 'Welcome',
     my_creature: 'My creature',
+    weekly_summary: 'Weekly summary',
+    monthly_summary: 'Monthly summary',
+    back_to_start: 'Back to start',
     form2_button: 'Simulation',
 
     // Home Login Page
+    save_update: 'Save Update',
     welcomeHome: 'Welcome ',
     samValenceQuestion: 'Please rate how you are feeling right now, with 1 being very negative and 9 being very positive.',
     samArousalQuestion: 'Please describe your arousal levels with 1 being calm and peaceful and 9 being emotional and aroused.',
     updateWeatherBtn: 'Update',
     processingAI: 'Updating...',
+    creatingAtmosphere: 'AI is creating your new atmosphere...',
     myCreature: 'My Creature',
     notFound: 'No creature found in the system.',
 
@@ -336,6 +369,10 @@ const translations = {
     avatar_do: "What would you like to do with the figure today?",
     whatAvatarNeed: "What does the figure need from you today?",
     avatar_tells: "What is the figure trying to tell you today?",
+    happy1: 'Happy',
+    sad: 'Sad',
+    anxious: 'Anxious',
+    tired: 'Tired',
     calm: 'Calm',
     yourCreature: "Here's your Boggart. Let's find out what's going on with it today",
     notAtAll: 'Not at all',
@@ -351,15 +388,19 @@ const translations = {
     to: 'To',
     updatingTable: 'Updating table...',
     updateTable: 'Update Table',
+    rangeError: 'The range must be between 1 and 31 days',
 
     // Table Summary
     day: 'Day',
+    date: 'Date',
     status: 'Status',
     pain: 'Pain Intensity',
     emotion: 'Emotional state',
     arousal: 'Arousal',
     energy: 'Function',
     ability: 'Ability',
+    dialogue: 'Dialogue',
+    missingEntry: 'No entry',
 
     // Parts of the first visit (band at the top + screens between parts)
     partOf: 'Part {n} of {total}',
@@ -421,9 +462,16 @@ const translations = {
     introBegin: 'BEGIN STUDY',
 
     // Landing page boggart
+    boggartWelcomeTitle: 'Self Reflection',
+    boggartWelcomeDescription1: 'You will now be guided through a self-reflective questionnaire, allowing an introspective view of your ongoing pain.',
+    boggartWelcomeDescription2: 'Please take a couple of minutes to sit in a quiet place and focus on your pain before we begin. Allow yourself the time to reflect deeply on each question and explore your pain to better understand it.',
+    boggartWelcomeDescription2: 'Try and determine how you experience your pain, and describe it in order to understand it in a deeper sense.',
+    boggartWelcomeDescription3: 'Try and determine how you experience your pain, and describe it in order to understand it in a deeper sense.',
 
     // PersonalQuestionnaire
+    personalInfoTitle: 'Personal info',
     personalInfoInstructions: 'We invite you to answer a few questions about your personal details:',
+    accountNote: "Choose a username and password. You'll use them to log in over the next two weeks to fill in your pain diary, so write them down somewhere easy to find.",
     birthDate: 'Date of birth',
 
     // Questions
@@ -556,6 +604,7 @@ const translations = {
     textFieldHint: "You can write 'none' if not applicable",
 
     // Error messages
+    errorMissingConnection: 'Error: Missing connection to previous forms. Please restart the process.',
     errorCreateAvatar: 'Error creating avatar. Please try again.',
 
     // Loading Page
@@ -566,6 +615,8 @@ const translations = {
     meetYourPainDescription: 'Choose one from four options below:',
     thatMyPain: "That's my pain!",
     regenerate: 'Regenerate',
+    loading: 'Loading your pain visualization...',
+    continueAnyway: "Continue Anyway",
 
     // Meet Your Pain Rate
     introMeetYourPainRate: 'Take a deep look at the generated image of your pain',

@@ -1,10 +1,57 @@
 // src/services/TTAPIService.js
+import axios from 'axios';
 const API_BASE_URL = process.env.REACT_APP_API_URL;
 const TTAPI_ENDPOINT = `${API_BASE_URL}/api`;
 
 class TTAPIService {
     constructor() {
         this.baseURL = TTAPI_ENDPOINT;
+        this.axios = axios.create({
+            baseURL: this.baseURL,
+            timeout: 60000,
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+    }
+
+    /**
+     * @param {Object} answers - תשובות המשתמש מהשאלון
+     * @param {String} prompt - הפרומפט ליצירת התמונה
+     * @returns {Promise<Object>} - מחזיר את התשובה מהשרת כולל requestId
+     */
+    async createImageRequest(answers, prompt, form1Id) {
+        try {
+            console.log('🚀 Sending TTAPI request:', { prompt, answers, form1Id });
+
+            const response = await this.axios.post('/create-image', {
+                answers,
+                prompt,
+                form1Id
+            });
+
+            console.log('✅ TTAPI response:', response.data);
+            return response.data;
+        } catch (error) {
+            console.error('❌ Error creating image request:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * בודק את סטטוס הבקשה לפי מזהה
+     * @param {String} requestId - מזהה הבקשה
+     * @returns {Promise<Object>} - מחזיר את סטטוס הבקשה והקישור לתמונה אם היא מוכנה
+     */
+    async checkImageStatus(requestId) {
+        try {
+            const response = await this.axios.get(`/check-status/${requestId}`);
+            console.log('✅ Status check:', response.data);
+            return response.data;
+        } catch (error) {
+            console.error('❌ Error checking image status:', error);
+            throw error;
+        }
     }
 
     /**

@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LanguageProvider } from './LanguageContext';
 import LandingPage from './landingPages/LandingPage';
 import CompletionPage from './landingPages/CompletionPage';
-import '../theme.css'; // site-wide styles (same place in the CSS order as before)
+import LandingPageBoggart from "./landingPages/LandingPageBoggart";
 import DetailedQuestionnaire from "./boggartForm/DetailedQuestionnaire";
 import PersonalQuestionnaire from "./expiramentMesurmentForm/PersonalQuestionnaire";
 import MeetYourPain from "./landingPages/MeetYourPain";
@@ -42,7 +42,11 @@ function AppRoutes() {
                     <Route path="/introduction" element={<IntroductionPage />} />
                     <Route path="/next-part" element={<PartTransitionPage />} />
                     <Route path="/questionnaire-before" element={<QuestionnairePageBefore />} />
+                    {/* old address of part 1 */}
+                    <Route path="/form1" element={<Navigate to="/questionnaire-before" replace />} />
                     <Route path="/form2" element={<DetailedQuestionnaire />} />
+                    <Route path="/landing-boggart" element={<LandingPageBoggart />} />
+                    <Route path="/questionnaire-boggart" element={<DetailedQuestionnaire />} />
                     <Route path="/questionnaire-personal" element={<PersonalQuestionnaire />} />
                     <Route path="/meet-your-pain" element={<MeetYourPain />} />
                     <Route path="/meet-your-pain-rate" element={<MeetYourPainRate />} />

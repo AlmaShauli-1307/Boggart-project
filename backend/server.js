@@ -7,6 +7,8 @@ const sharp = require('sharp');
 const fetch = require('node-fetch');
 const { v4: uuidv4 } = require('uuid');
 const sql = require('mssql');
+const fs = require('fs');
+const path = require('path');
 const { uploadImageFromUrl } = require('./utils/azureStorage');
 
 const app = express();
@@ -582,6 +584,39 @@ app.post('/api/save-selected-image', async (req, res) => {
     }
 });
 
+// Allows the frontend to poll for the status and URL of a specific image request.
+app.get('/api/check-status/:requestId', (req, res) => {
+    try {
+        const { requestId } = req.params;
+        const request = imageRequests.get(requestId);
+
+        if (!request) {
+            return res.status(404).json({
+                message: 'Request not found',
+                success: false
+            });
+        }
+
+        res.status(200).json({
+            requestId,
+            status: request.status,
+            createdAt: request.createdAt,
+            completedAt: request.completedAt,
+            imageUrl: request.imageUrl,
+            error: request.error,
+            ttapiJobId: request.ttapiJobId,
+            success: true
+        });
+
+    } catch (error) {
+        console.error(`❌ Error checking status:`, error);
+        res.status(500).json({
+            message: 'Internal server error',
+            error: error.message,
+            success: false
+        });
+    }
+});
 
 // Proxy endpoints to bypass CORS issues when displaying external CDN images.
 app.get('/api/proxy-image/:requestId', async (req, res) => {
@@ -1173,6 +1208,26 @@ app.get('/api/get-creature/:username', async (req, res) => {
 
 /* System, Auth & Debug Endpoints */
 
+// Connectivity test for the Azure SQL server.
+app.get('/api/test-db', async (req, res) => {
+    try {
+        const pool = await getDbConnection();
+        const result = await pool.request().query('SELECT COUNT(*) as count FROM [form1-Questionnaire]');
+
+        res.json({
+            message: 'Azure SQL connection successful!',
+            recordsCount: result.recordset[0].count,
+            success: true
+        });
+    } catch (error) {
+        console.error('❌ Database test failed:', error.message);
+        res.status(500).json({
+            message: 'Azure SQL connection failed',
+            error: error.message,
+            success: false
+        });
+    }
+});
 
 // Basic server health check and status uptime.
 app.get('/health', (req, res) => {
@@ -1194,6 +1249,8 @@ app.get('/', (req, res) => {
             'POST /register', 'POST /login', 'GET /progress', 'POST /progress/:form',
             'POST /forgot-password', 'POST /reset-password',
             'POST /api/create-image',
+            'GET /api/check-status/:requestId',
+            'GET /api/test-db',
             'GET /health'
         ]
     });
@@ -1222,4 +1279,5 @@ app.listen(PORT, () => {
     console.log(`🔑 Using TTAPI key: ${TTAPI_KEY.substring(0, 8)}...`);
     console.log(`🌐 TTAPI Base URL: ${TTAPI_BASE_URL}`);
     console.log(`🏥 Health check: http://localhost:${PORT}/health`);
+    console.log(`🔍 Database test: http://localhost:${PORT}/api/test-db`);
 });

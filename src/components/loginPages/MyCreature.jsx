@@ -4,7 +4,7 @@ import NavBar from '../NavBar';
 import { useLanguage } from '../LanguageContext';
 
 const MyCreature = () => {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [selectedImage, setSelectedImage] = useState(null);
     const [loading, setLoading] = useState(true);
     const canvasRef = useRef(null);

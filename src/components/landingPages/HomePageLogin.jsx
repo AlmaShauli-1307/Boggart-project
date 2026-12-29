@@ -5,6 +5,7 @@ import { useLanguage } from '../LanguageContext';
 import EmotionScalePage from '../expiramentMesurmentForm/EmotionScalePage';
 import PainScaleQuestion from '../expiramentMesurmentForm/PainScaleQuestion';
 import Question from '../generalComponents/Question';
+import ScaleLegend from '../generalComponents/ScaleLegend';
 import InputQuestion from '../generalComponents/InputQuestion';
 import CheckboxQuestion from '../generalComponents/CheckboxQuestion';
 import PrimaryButton from '../generalComponents/PrimaryButton';
@@ -62,6 +63,14 @@ const HomePageLogin = () => {
     const API_BASE_URL = process.env.REACT_APP_API_URL;
     const user = JSON.parse(sessionStorage.getItem('user'));
     const isRtl = language === 'he';
+
+    const energyScale = {
+        1: isRtl ? 'בקושי רב' : 'With great difficulty',
+        2: isRtl ? 'בקושי' : 'With difficulty',
+        3: isRtl ? 'במידה מסוימת' : 'Somewhat',
+        4: isRtl ? 'ברובו הצלחתי' : 'Mostly managed',
+        5: isRtl ? 'תפקדתי כרגיל' : 'Functioned as usual'
+    };
 
     useEffect(() => {
         const fetchDailyStatus = async () => {

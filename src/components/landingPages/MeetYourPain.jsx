@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../LanguageContext';
 import LanguageToggle from '../LanguageButton';
 import { useNavigate, useLocation } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import './MeetYourPain.css';
+import demoBoggart from '../../images/demoBoggart.png';
 import logo from '../../images/logo.png';
 import PrimaryButton from '../generalComponents/PrimaryButton';
 import LoadingPage from './LoadingPage';
@@ -17,14 +19,14 @@ const MeetYourPain = () => {
     const location = useLocation();
 
     // States for image handling (enhanced like MidjourneyViewer)
-    const [promptText] = useState('');
+    const [promptText, setPromptText] = useState('');
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [selectedImageIndex, setSelectedImageIndex] = useState(null);
     const [croppedImages, setCroppedImages] = useState([]);
     const [isLoadingImage, setIsLoadingImage] = useState(false);
-    const [, setLoadingStatus] = useState('');
-    const [ttapiRequestId] = useState(null);
-    const [, setTtapiImageUrl] = useState(null);
+    const [loadingStatus, setLoadingStatus] = useState('');
+    const [ttapiRequestId, setTtapiRequestId] = useState(null);
+    const [ttapiImageUrl, setTtapiImageUrl] = useState(null);
     const [error, setError] = useState(null);
     const canvasRef = useRef(null);
     const API_BASE_URL = process.env.REACT_APP_API_URL;
@@ -208,6 +210,10 @@ const MeetYourPain = () => {
     }, [answers, navigate]);
 
     // Navigation functions
+    const handleStartClick = () => {
+        navigate('/meet-your-pain-rate');
+    };
+
     const handleNextClick = async () => {
         setSelectedImageIndex(currentImageIndex);
         try {
@@ -235,9 +241,19 @@ const MeetYourPain = () => {
         });
     };
 
+    const handleChangeClick = () => {
+        window.location.reload();
+    };
+
     const nextImage = () => {
         setCurrentImageIndex((prevIndex) =>
             prevIndex === croppedImages.length - 1 ? 0 : prevIndex + 1
+        );
+    };
+
+    const prevImage = () => {
+        setCurrentImageIndex((prevIndex) =>
+            prevIndex === 0 ? croppedImages.length - 1 : prevIndex - 1
         );
     };
 

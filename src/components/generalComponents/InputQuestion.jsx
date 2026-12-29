@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../LanguageContext';
+import LanguageToggle from '../LanguageButton';
 import './InputQuestion.css';
 
 const InputQuestion = ({
