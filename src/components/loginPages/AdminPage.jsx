@@ -114,6 +114,25 @@ const AdminPage = () => {
                     )}
                 </section>
 
+                {/* images (Azure Storage: no size limit, costs by volume) */}
+                {usage && (
+                    <section className="admin-card">
+                        <h2>{t('adminImagesTitle')}</h2>
+                        {usage.storage ? (
+                            <>
+                                <p className="admin-meter-text">
+                                    {t('adminImagesText').replace('{size}', mb(usage.storage.bytes)).replace('{n}', usage.storage.count)}
+                                </p>
+                                <div className="admin-stats admin-stats-2">
+                                    <div><strong>{usage.storage.boggarts}</strong><span>{t('adminImagesBoggarts')}</span></div>
+                                    <div><strong>{usage.storage.diary}</strong><span>{t('adminImagesDiary')}</span></div>
+                                </div>
+                                <p className="admin-note">{t('adminImagesNote')}</p>
+                            </>
+                        ) : <p className="admin-note">{t('adminImagesError')}</p>}
+                    </section>
+                )}
+
                 {/* participants */}
                 {usage && (
                     <section className="admin-card">

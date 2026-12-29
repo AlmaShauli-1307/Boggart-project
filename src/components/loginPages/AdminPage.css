@@ -106,3 +106,5 @@
 
 .admin-error { color: #b42318; font-weight: 600; text-align: center; }
 .admin-success { color: #295A4B; font-weight: 600; margin-top: 12px !important; }
+
+.admin-stats.admin-stats-2 { grid-template-columns: repeat(2, 1fr); margin-bottom: 12px; }

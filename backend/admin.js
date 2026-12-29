@@ -15,6 +15,7 @@
 // Admin accounts are never touched.
 
 const ExcelJS = require('exceljs');
+const { getStorageUsage } = require('./utils/azureStorage');
 const nodemailer = require('nodemailer');
 
 const ALERT_PERCENT = 85;
@@ -82,7 +83,12 @@ module.exports = function registerAdminRoutes(app, d) {
                 FROM p;
                 SELECT COUNT(*) AS afterDone FROM [form1-Questionnaire] WHERE [Before/After] = 'After' AND status = 'completed';`);
             const c = r.recordsets[0][0] || {};
+            // images in Azure Storage (no size limit there; it costs by volume)
+            let storage = null;
+            try { storage = await getStorageUsage(); }
+            catch (e) { console.warn('⚠️ Could not read image storage size:', e.message); }
             res.json({
+                storage,
                 success: true, ...usage, alertPercent: ALERT_PERCENT,
                 participants: {
                     total: c.total || 0, done: c.done || 0, inProgress: c.inProgress || 0,

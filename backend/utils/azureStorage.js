@@ -13,12 +13,48 @@ const blobServiceClient = BlobServiceClient.fromConnectionString(connectionStrin
 const containerClient = blobServiceClient.getContainerClient(containerName);
 
 /**
+ * Uploads a picture given as base64 (data:image/...) — the pain-diary picture
+ * of the day is uploaded this way (via uploadImageFromUrl).
+ * fileName: e.g. "alma_2026-12-30.png"; without one a random name is used.
+ */
+async function uploadImageBuffer(dataString, fileName = null) {
+    try {
+        const matches = dataString.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+        let buffer;
+        let contentType;
+
+        if (matches) {
+            contentType = matches[1];
+            buffer = Buffer.from(matches[2], 'base64');
+        } else {
+            // already a Buffer
+            buffer = dataString;
+            contentType = 'image/png';
+        }
+
+        const blobName = fileName || `weather-${uuidv4()}.png`;
+        const blockBlobClient = containerClient.getBlockBlobClient(blobName);
+
+        await blockBlobClient.uploadData(buffer, {
+            blobHTTPHeaders: { blobContentType: contentType }
+        });
+
+        return await generateSasUrl(blobName);
+    } catch (error) {
+        console.error('Error uploading buffer to Azure:', error.message);
+        throw error;
+    }
+}
+
+/**
  * מוריד תמונה מ-URL ומעלה אותה ל-Azure (הפונקציה המקורית שלך)
  */
 async function uploadImageFromUrl(imageUrl, originalFilename = null) {
     try {
         if (imageUrl.startsWith('data:image')) {
-            return await uploadImageBuffer(imageUrl);
+            // the file name the caller chose (was ignored before, so every diary
+            // picture was saved as "weather-user-<random>.png")
+            return await uploadImageBuffer(imageUrl, originalFilename);
         }
 
         const imageBuffer = await fetchImageBufferWithRetry(imageUrl);
@@ -84,7 +120,30 @@ async function generateSasUrl(blobName) {
     }
 }
 
+/**
+ * How much the images take: total size and number of files in the container
+ * (for the admin page). Remembered for 10 minutes, since listing every file
+ * takes a moment when there are many.
+ */
+let usageCache = null;
+async function getStorageUsage() {
+    if (usageCache && Date.now() - usageCache.at < 10 * 60 * 1000) return usageCache.value;
+    let bytes = 0;
+    let count = 0;
+    let boggarts = 0;
+    let diary = 0;
+    for await (const blob of containerClient.listBlobsFlat()) {
+        bytes += blob.properties.contentLength || 0;
+        count += 1;
+        // diary pictures: <username>_<YYYY-MM-DD>.png (older ones weather-...png); Boggarts: a random name
+        if (/^weather-|_\d{4}-\d{2}-\d{2}\.png$/.test(blob.name)) diary += 1; else boggarts += 1;
+    }
+    const value = { bytes, count, boggarts, diary };
+    usageCache = { at: Date.now(), value };
+    return value;
+}
 
 module.exports = {
     uploadImageFromUrl,
+    getStorageUsage,
 };
