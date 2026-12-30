@@ -112,6 +112,16 @@ module.exports = function registerAdminRoutes(app, d) {
     ];
     const HIDDEN_COLUMNS = new Set(['answers_json', 'password']);
 
+    // The database keeps times in UTC. In the Excel they appear in Israel time
+    // (winter +2, summer +3), so the researcher reads the real hour and day.
+    const israelWallClock = (d) => {
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Jerusalem', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+        }).formatToParts(d).map(x => [x.type, x.value]));
+        return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
+    };
+
     app.get('/admin/export', requireAdmin, async (req, res) => {
         try {
             const pool = await getDbConnection();
@@ -128,8 +138,19 @@ module.exports = function registerAdminRoutes(app, d) {
                     : (r.recordset[0] ? Object.keys(r.recordset[0]) : []);
                 const keep = columns.filter(c => !HIDDEN_COLUMNS.has(c));
                 const sheet = book.addWorksheet(s.name, { views: [{ state: 'frozen', ySplit: 1 }] });
+                // date-only columns (e.g. a birth date) stay as they are; times move to Israel time
+                const isTime = (c) => !(sql.Date && meta[c] && meta[c].type === sql.Date);
                 sheet.columns = keep.map(c => ({ header: c, key: c, width: Math.min(Math.max(c.length + 2, 12), 40) }));
-                r.recordset.forEach(row => sheet.addRow(Object.fromEntries(keep.map(c => [c, row[c]]))));
+                r.recordset.forEach(row => sheet.addRow(Object.fromEntries(keep.map(c => {
+                    const v = row[c];
+                    return [c, v instanceof Date && isTime(c) ? israelWallClock(v) : v];
+                }))));
+                keep.forEach((c, i) => {
+                    if (r.recordset.some(row => row[c] instanceof Date)) {
+                        sheet.getColumn(i + 1).numFmt = isTime(c) ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy';
+                        sheet.getColumn(i + 1).width = Math.max(sheet.getColumn(i + 1).width, 18);
+                    }
+                });
                 sheet.getRow(1).font = { bold: true };
             }
 
