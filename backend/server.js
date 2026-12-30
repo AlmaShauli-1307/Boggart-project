@@ -745,6 +745,13 @@ app.get('/api/image-status-by-form/:form1Id', async (req, res) => {
 
 /* Daily Avatar & Weather Management */
 
+// ---- days in Israel time ------------------------------------------------------
+// The database clock is UTC, so a fill at 00:30 in Israel used to count as the
+// day before. Every "today" / "yesterday" of the daily questionnaire is Israel's.
+const israelToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()); // YYYY-MM-DD
+const IL_DATE = (col) => `CAST((${col} AT TIME ZONE 'UTC') AT TIME ZONE 'Israel Standard Time' AS DATE)`;
+const IL_NOW_DATE = IL_DATE('SYSUTCDATETIME()');
+
 // Fetches today's processed avatar image for the user, if one exists.
 app.get('/api/get-daily-character/:username', async (req, res) => {
     const { username } = req.params;
@@ -757,7 +764,7 @@ app.get('/api/get-daily-character/:username', async (req, res) => {
                 SELECT TOP 1 image_url, is_complete, sam_level, arousal_level, pain_level, energy_level
                 FROM UserCreatureHistory 
                 WHERE username = @username 
-                AND CAST(created_at AS DATE) = CAST(GETDATE() AS DATE)
+                AND ${IL_DATE('created_at')} = ${IL_NOW_DATE}
             `);
 
         if (result.recordset.length > 0) {
@@ -966,7 +973,7 @@ app.post('/api/update-avatar-weather', async (req, res) => {
             .png().toBuffer();
 
         // --- שלב 5: העלאת התמונה המוכנה ל-Azure Storage ---
-        const today = new Date().toISOString().split('T')[0]; // קבלת תאריך היום בפורמט YYYY-MM-DD
+        const today = israelToday(); // תאריך היום בישראל, YYYY-MM-DD
         const fileName = `${username}_${today}.png`;
         const azureUrl = await uploadImageFromUrl(`data:image/png;base64,${finalImageBuffer.toString('base64')}`, fileName);
 
@@ -997,14 +1004,14 @@ app.post('/api/update-avatar-weather', async (req, res) => {
             .input('today', sql.NVarChar, today)
             .input('isComplete', sql.Bit, isComplete)
             .query(`
-               IF EXISTS (SELECT 1 FROM UserCreatureHistory WHERE username = @username AND CAST(created_at AS DATE) = @today)
+               IF EXISTS (SELECT 1 FROM UserCreatureHistory WHERE username = @username AND ${IL_DATE('created_at')} = @today)
                 BEGIN
                     UPDATE UserCreatureHistory 
                     SET image_url = @url, pain_level = @pain, sam_level = @sam, arousal_level = @arousal, 
                         energy_level = @energy, feeling_level = @feeling, avatar_do = @do, avatar_need = @need,
                         avatar_tells = @tells, daily_answer = @dailyAnswer, is_complete = @isComplete,
                         created_at = GETDATE()
-                    WHERE username = @username AND CAST(created_at AS DATE) = @today
+                    WHERE username = @username AND ${IL_DATE('created_at')} = @today
                 END
                 ELSE
                 BEGIN
@@ -1036,7 +1043,7 @@ app.get('/api/get-last-creature/:username', async (req, res) => {
             SELECT TOP 1 image_url 
             FROM UserCreatureHistory 
             WHERE username = @username 
-            AND CAST(created_at AS DATE) = CAST(DATEADD(day, -1, GETDATE()) AS DATE)
+            AND ${IL_DATE('created_at')} = DATEADD(day, -1, ${IL_NOW_DATE})
             ORDER BY created_at DESC
         `);
 
@@ -1053,7 +1060,7 @@ app.post('/api/update-avatar-data', async (req, res) => {
     const { username, feelingLevel, avatarDo, avatarNeed, avatarTells, dailyAnswer } = req.body;
     try {
         const pool = await getDbConnection();
-        const today = new Date().toISOString().split('T')[0];
+        const today = israelToday();
         const TOTAL_QUESTIONS = 14;
 
         const recentResult = await pool.request()
@@ -1100,7 +1107,7 @@ app.post('/api/update-avatar-data', async (req, res) => {
                 SET feeling_level = @feeling, avatar_do = @do, avatar_need = @need,
                     avatar_tells = @tells, daily_answer = @dailyAnswer, is_complete = 1,
                     daily_question_index = @newIndex
-                WHERE username = @username AND CAST(created_at AS DATE) = @today
+                WHERE username = @username AND ${IL_DATE('created_at')} = @today
             `);
 
         console.log(`✅ Avatar data updated for ${username}, new index: ${newIndex}`);
