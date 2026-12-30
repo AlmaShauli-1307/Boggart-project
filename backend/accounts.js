@@ -413,10 +413,14 @@ module.exports = function registerAccountRoutes(app, d) {
                     WHERE id = @rowId;`);
 
                 if (body.done) {
-                    // the diary counts days again from today (as before)
-                    await pool.request().input('username', sql.NVarChar, req.auth.u).query(`
+                    // the diary counts days again from now: a new round of 14
+                    // (kept on the account, since the cleanup deletes finished 'after' rows)
+                    await pool.request().input('f1', sql.Int, f1).input('username', sql.NVarChar, req.auth.u).query(`
+                        UPDATE users SET after_done_at = SYSUTCDATETIME() WHERE Number_tested = @f1;
                         UPDATE UserCreatureHistory SET daily_question_index = 0
-                        WHERE username = @username AND CAST(created_at AS DATE) = CAST(GETDATE() AS DATE)`);
+                        WHERE username = @username
+                          AND CAST((created_at AT TIME ZONE 'UTC') AT TIME ZONE 'Israel Standard Time' AS DATE)
+                            = CAST((SYSUTCDATETIME() AT TIME ZONE 'UTC') AT TIME ZONE 'Israel Standard Time' AS DATE)`);
                 }
                 return res.json({ success: true });
             }

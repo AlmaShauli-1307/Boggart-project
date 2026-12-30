@@ -67,6 +67,8 @@ const ChangeBackgroundPage = () => {
             try {
                 const res = await axios.get(`${API_BASE_URL}/api/get-daily-question-index/${user.username}`);
                 setQuestionIndex(res.data.index || 0);
+                // 14 daily questionnaires done: the 'after' questionnaire comes first
+                if (res.data.mustDoAfter) navigate('/questionnaire-after', { replace: true, state: { form1Id: res.data.form1Id } });
             } catch (e) {
                 console.error("Failed to fetch question index", e);
             }

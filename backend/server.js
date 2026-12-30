@@ -752,6 +752,26 @@ const israelToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jer
 const IL_DATE = (col) => `CAST((${col} AT TIME ZONE 'UTC') AT TIME ZONE 'Israel Standard Time' AS DATE)`;
 const IL_NOW_DATE = IL_DATE('SYSUTCDATETIME()');
 
+// ---- where a participant is in the diary --------------------------------------
+// 14 completed daily questionnaires → the 'after' questionnaire. Until it is
+// filled the diary is closed. After it, counting starts again (a new round).
+// users.after_done_at = when the last 'after' was finished (kept there because
+// the admin cleanup deletes finished 'after' rows).
+const DIARY_DAYS = 14;
+const DIARY_DAYS_SQL = `(SELECT COUNT(DISTINCT ${IL_DATE('h.created_at')}) FROM UserCreatureHistory h
+        WHERE h.username = u.username AND h.is_complete = 1
+          AND (u.after_done_at IS NULL OR h.created_at > u.after_done_at))`;
+const diaryStatus = async (pool, username) => {
+    const r = await pool.request().input('username', sql.NVarChar, username)
+        .query(`SELECT ${DIARY_DAYS_SQL} AS days FROM users u WHERE u.username = @username`);
+    const days = r.recordset[0]?.days || 0;
+    return { completedDays: days, mustDoAfter: days >= DIARY_DAYS };
+};
+const AFTER_FIRST = (res) => res.status(409).json({ success: false, error: 'AFTER_FIRST' });
+
+// daily e-mail reminders at 8:00 (see reminders.js)
+require('./reminders')(app, { sql, getDbConnection, IL_DATE, israelToday, DIARY_DAYS, DIARY_DAYS_SQL, siteUrl: allowedOrigins[0] });
+
 // Fetches today's processed avatar image for the user, if one exists.
 app.get('/api/get-daily-character/:username', async (req, res) => {
     const { username } = req.params;
@@ -833,9 +853,11 @@ app.get('/api/get-daily-question-index/:username', async (req, res) => {
         }
     }
 
+    const status = await diaryStatus(pool, req.params.username);
     res.json({
         index,
-        form1Id: userResult.recordset[0]?.form1Id || null
+        form1Id: userResult.recordset[0]?.form1Id || null,
+        ...status   // completedDays, mustDoAfter
     });
   } catch (error) {
     console.error('❌ get-daily-question-index:', error.message);
@@ -863,6 +885,8 @@ app.post('/api/update-avatar-weather', async (req, res) => {
         } = req.body;
 
         const pool = await getDbConnection();
+        // 14 days done: the 'after' questionnaire comes first
+        if ((await diaryStatus(pool, username)).mustDoAfter) return AFTER_FIRST(res);
 
         // 1. שלב השליפה: קבלת קישור לתמונת המקור (הגריד) והאינדקס של היצור הנבחר מהדאטאבייס
         const userResult = await pool.request()
@@ -1060,6 +1084,7 @@ app.post('/api/update-avatar-data', async (req, res) => {
     const { username, feelingLevel, avatarDo, avatarNeed, avatarTells, dailyAnswer } = req.body;
     try {
         const pool = await getDbConnection();
+        if ((await diaryStatus(pool, username)).mustDoAfter) return AFTER_FIRST(res);
         const today = israelToday();
         const TOTAL_QUESTIONS = 14;
 

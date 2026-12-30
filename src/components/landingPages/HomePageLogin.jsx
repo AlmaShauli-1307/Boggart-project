@@ -102,7 +102,8 @@ const HomePageLogin = () => {
                 const updatedUser = { ...user, form1Id: res.data.form1Id };
                 sessionStorage.setItem('user', JSON.stringify(updatedUser));
             }
-            if (index >= 14) {
+            // 14 daily questionnaires done: the 'after' questionnaire comes first
+            if (res.data.mustDoAfter) {
                 navigate('/questionnaire-after', {
                     state: { form1Id: res.data.form1Id }
                 });
